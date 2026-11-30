@@ -8,8 +8,10 @@ android {
 
   defaultConfig {
     applicationId = "org.example.tlstest"
-    // Android 13 (API 33) and Android 14 (API 34) are the targets of interest.
-    minSdk = 33
+    // Supports Android 10 (API 29) through Android 14 (API 34). API 29 is the
+    // first release where Conscrypt is an updatable mainline module, so its
+    // version can be read via PackageManager.MATCH_APEX.
+    minSdk = 29
     targetSdk = 34
     versionCode = 1
     versionName = "1.0"

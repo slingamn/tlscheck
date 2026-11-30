@@ -1,6 +1,6 @@
 # TLS Test
 
-A minimal Android app (Android 13 / API 33 and Android 14 / API 34) that checks
+A minimal Android app (Android 10 / API 29 through Android 14 / API 34) that checks
 whether the **platform TLS stack and system trust store** can connect to a list
 of endpoints.
 
@@ -18,8 +18,14 @@ For each endpoint the report shows:
   presented
 
 The report header records the device, Android version and security patch, the
-TLS provider, the Conscrypt mainline module version (on Android 14 it carries
-the updatable CA store), and the number of system CAs.
+TLS provider, the Conscrypt mainline module version, and the number of system
+CAs. On Android 14 the Conscrypt module also carries the updatable CA store; on
+Android 10-13 the CA store is part of the system image and changes only with
+OS updates.
+
+Results on older versions may legitimately differ: TLS 1.3 is available from
+Android 10, but older devices that have not received OS updates have older
+root stores, so the controls and targets may fail there for genuine reasons.
 
 ## Endpoints
 
