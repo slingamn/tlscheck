@@ -1,4 +1,4 @@
-package org.example.tlstest;
+package network.stronghold.tlstest;
 
 import android.annotation.SuppressLint;
 import android.content.Context;

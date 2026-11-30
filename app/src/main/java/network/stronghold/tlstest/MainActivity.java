@@ -1,4 +1,4 @@
-package org.example.tlstest;
+package network.stronghold.tlstest;
 
 import android.app.Activity;
 import android.content.Intent;

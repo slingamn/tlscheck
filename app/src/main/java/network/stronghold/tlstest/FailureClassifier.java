@@ -1,4 +1,4 @@
-package org.example.tlstest;
+package network.stronghold.tlstest;
 
 import java.net.ConnectException;
 import java.net.NoRouteToHostException;
