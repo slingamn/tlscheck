@@ -1,1 +1,9 @@
 *.swp
+*.iml
+.gradle/
+.kotlin/
+build/
+/captures
+/.idea
+local.properties
+.DS_Store
