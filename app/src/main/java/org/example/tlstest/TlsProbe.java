@@ -168,8 +168,12 @@ final class TlsProbe {
         } catch (Exception e) {
             long ms = (System.nanoTime() - start) / 1_000_000;
             sb.append("Result: FAIL (").append(ms).append(" ms)\n");
+            FailureClassifier.Failure failure = FailureClassifier.classify(e);
+            sb.append("Failure type: ").append(failure.description).append('\n');
             sb.append("Error: ").append(describeChain(e));
-            diagnose(sb, host, port);
+            // The diagnostic handshake can only add information if the
+            // connection got as far as TLS.
+            if (failure.reachedTls) diagnose(sb, host, port);
             ok = false;
         } finally {
             if (conn != null) conn.disconnect();

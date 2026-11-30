@@ -13,7 +13,9 @@ For each endpoint the report shows:
 - OK/FAIL, the HTTP status, the negotiated TLS protocol and cipher suite
 - the certificate chain the server sent, and whether each issuer is in the
   device's system CA store
-- on failure, the full exception chain, plus a second diagnostic handshake
+- on failure, a failure type that separates network problems (DNS, TCP
+  connect) from TLS problems (expired, untrusted chain, hostname mismatch,
+  handshake negotiation), the full exception chain, plus a second diagnostic handshake
   (still validated by the system trust manager) to capture the chain the server
   presented
 
@@ -33,8 +35,10 @@ Edit the list in the app (it is saved between runs), or change the defaults in
 `app/src/main/res/values/strings.xml` (`default_endpoints`). Accepted forms:
 `host`, `host:port`, `https://host[:port]/path`. Anything after `#` is a comment.
 
-The shipped defaults are placeholders: two hosts that should succeed and three
-badssl.com hosts that should fail (expired, wrong host, untrusted root).
+The shipped defaults are the 14 eMudhra test endpoints on
+`we-have-a-problem.com`, followed by controls: `www.google.com` (should
+succeed) and three badssl.com hosts that should fail (expired certificate,
+wrong hostname, untrusted root).
 
 ## Building
 

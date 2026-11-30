@@ -7,20 +7,26 @@
     <string name="share">Share</string>
     <string name="results_placeholder">Press Run to test the endpoints.</string>
 
-    <!--
-      Default endpoint list. These are PLACEHOLDERS: the controls below have
-      well-known expected outcomes; add the real target hosts in the marked
-      section.
-    -->
-    <string name="default_endpoints" translatable="false">"# Controls: expected to SUCCEED
+    <!-- Default endpoint list, shown on first launch and restored by "Reset list". -->
+    <string name="default_endpoints" translatable="false">"https://dv-g3b-emudhra.we-have-a-problem.com/
+https://dv-g3c-emudhra.we-have-a-problem.com/
+https://ov-g3b-emudhra.we-have-a-problem.com/
+https://ov-g3c-emudhra.we-have-a-problem.com/
+https://ev-g3b-emudhra.we-have-a-problem.com/
+https://ev-g3c-emudhra.we-have-a-problem.com/
+https://dv-g3b-aaa-emudhra.we-have-a-problem.com/
+https://dv-g3c-aaa-emudhra.we-have-a-problem.com/
+https://ov-g3b-aaa-emudhra.we-have-a-problem.com/
+https://ov-g3c-aaa-emudhra.we-have-a-problem.com/
+https://ev-g3b-aaa-emudhra.we-have-a-problem.com/
+https://ev-g3c-aaa-emudhra.we-have-a-problem.com/
+https://dv-g3b-noct-emudhra.we-have-a-problem.com/
+https://dv-g3b-aaa-noct-emudhra.we-have-a-problem.com/
+# Control: expected to SUCCEED
 www.google.com
-www.wikipedia.org
 # Controls: expected to FAIL
 expired.badssl.com
 wrong.host.badssl.com
 untrusted-root.badssl.com
-# Targets under test (placeholders: replace with real endpoints)
-# example-target-1.invalid
-# example-target-2.invalid:8443
 "</string>
 </resources>
