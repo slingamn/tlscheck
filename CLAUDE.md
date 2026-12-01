@@ -38,7 +38,9 @@ signed by a compromised intermediate.
   retry that captures the server's chain.
 - **Outcome model:** `Category` = CONNECTED / REJECTED (any TLS-level refusal,
   including hostname mismatch) / NETWORK (DNS, TCP, any timeout, other I/O
-  before TLS completes). `Status.evaluate(expectConnect, minTls, category,
+  before TLS completes) / ERROR (an unexpected `RuntimeException` in the
+  app while testing that endpoint: recorded on its row, and the run carries
+  on). `Status.evaluate(expectConnect, minTls, category,
   protocol)`; NETWORK is never a pass, even for expect-reject entries.
 - **Minimum TLS version** (`TlsVersion`: none / TLS 1.2 / TLS 1.3) per
   endpoint, independent of the expectation (the user's call: "expected to
@@ -89,7 +91,9 @@ signed by a compromised intermediate.
   (memory only) and the background run; activities listen in onStart/onStop.
   `stop()` cancels the probe in progress (`TlsProbe.cancel()` closes its
   socket) and discards that result, because the abort itself looks like a
-  failure.
+  failure. Run jobs end in `try/finally` that posts `finishRun()`, so a run
+  always ends. That matters because an exception escaping an executor thread
+  crashes the app on Android, rather than being swallowed.
 - `MainActivity`: list (`RecyclerView`; drag via the ≡ handle only, saved
   on drop with `TestRunner.move`; Move up/down accessibility actions), menu
   (Run all / Stop, System info, Share, Save report, Reset), + button.

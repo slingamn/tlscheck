@@ -11,6 +11,7 @@ final class StatusViews {
     static int iconFor(Status status) {
         switch (status) {
             case NETWORK: return R.drawable.ic_status_network;
+            case ERROR: return R.drawable.ic_status_error;
             case PASS_CONNECTED: return R.drawable.ic_status_pass_connected;
             case PASS_REJECTED:
             case PASS_TLS_VERSION: return R.drawable.ic_status_pass_rejected;

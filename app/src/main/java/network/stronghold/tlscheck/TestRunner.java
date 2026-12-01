@@ -5,6 +5,8 @@ import android.content.Context;
 import android.os.Handler;
 import android.os.Looper;
 
+import java.io.PrintWriter;
+import java.io.StringWriter;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -175,14 +177,18 @@ final class TestRunner {
         final List<Endpoint> snapshot = new ArrayList<>(endpoints);
         notifyChanged();
         executor.execute(() -> {
-            TlsProbe probe = startProbe();
-            String environment = probe.environmentReport(context);
-            main.post(() -> lastEnvironment = environment);
-            for (Endpoint e : snapshot) {
-                if (stopRequested) break;
-                runEndpoint(probe, e);
+            try {
+                TlsProbe probe = startProbe();
+                String environment = environmentReport(probe);
+                main.post(() -> lastEnvironment = environment);
+                for (Endpoint e : snapshot) {
+                    if (stopRequested) break;
+                    runEndpoint(probe, e);
+                }
+            } finally {
+                // Always end the run, even after an unexpected error.
+                main.post(this::finishRun);
             }
-            main.post(this::finishRun);
         });
     }
 
@@ -198,14 +204,26 @@ final class TestRunner {
         final Endpoint e = target;
         final boolean needEnvironment = lastEnvironment == null;
         executor.execute(() -> {
-            TlsProbe probe = startProbe();
-            if (needEnvironment) {
-                String environment = probe.environmentReport(context);
-                main.post(() -> lastEnvironment = environment);
+            try {
+                TlsProbe probe = startProbe();
+                if (needEnvironment) {
+                    String environment = environmentReport(probe);
+                    main.post(() -> lastEnvironment = environment);
+                }
+                runEndpoint(probe, e);
+            } finally {
+                main.post(this::finishRun);
             }
-            runEndpoint(probe, e);
-            main.post(this::finishRun);
         });
+    }
+
+    /** On the worker thread: system info, without letting an unexpected error end the run. */
+    private String environmentReport(TlsProbe probe) {
+        try {
+            return probe.environmentReport(context);
+        } catch (RuntimeException ex) {
+            return "System info unavailable: " + ex + "\n";
+        }
     }
 
     /** On the worker thread: a probe that stop() can cancel. */
@@ -233,6 +251,15 @@ final class TestRunner {
             FailureClassifier.Failure f = FailureClassifier.classify(ex);
             result = new TlsProbe.Result(Category.NETWORK, f.summary(),
                     "== " + e.address + "\nResult: NO TLS RESULT\n" + f.description() + "\n");
+        } catch (RuntimeException ex) {
+            // A bug in the app, not a TLS result: record it on this row and
+            // carry on, rather than crashing the app or ending the run.
+            StringWriter trace = new StringWriter();
+            ex.printStackTrace(new PrintWriter(trace));
+            result = new TlsProbe.Result(Category.ERROR,
+                    "No result — app error (" + ex.getClass().getSimpleName() + ")",
+                    "== " + e.address + "\nResult: NO RESULT (internal app error)\n"
+                            + "Error: " + trace + "\n");
         }
         final TlsProbe.Result r = result;
         if (stopRequested) {
@@ -251,22 +278,24 @@ final class TestRunner {
     }
 
     private void finishRun() {
+        // Rows still marked running (only possible after an unexpected error) go back to Not run.
+        statuses.values().removeIf(s -> s == Status.RUNNING);
         running = false;
         stopRequested = false;
         currentProbe = null;
         notifyChanged();
     }
 
-    /** Counts for the summary line: passed, failed, network, not run (incl. running). */
+    /** Counts for the summary line: passed, failed, no result (network or app error), not run (incl. running). */
     int[] counts() {
-        int passed = 0, failed = 0, network = 0, notRun = 0;
+        int passed = 0, failed = 0, noResult = 0, notRun = 0;
         for (Entry e : entries()) {
             if (e.status.passed) passed++;
             else if (e.status.failed) failed++;
-            else if (e.status == Status.NETWORK) network++;
+            else if (e.status == Status.NETWORK || e.status == Status.ERROR) noResult++;
             else notRun++;
         }
-        return new int[] {passed, failed, network, notRun};
+        return new int[] {passed, failed, noResult, notRun};
     }
 
     /** The full text report for sharing: system info, each entry, then a summary. */
@@ -282,7 +311,7 @@ final class TestRunner {
         }
         int[] c = counts();
         sb.append("Summary: ").append(c[0]).append(" passed, ").append(c[1]).append(" failed, ")
-                .append(c[2]).append(" network problems, ").append(c[3]).append(" not run\n");
+                .append(c[2]).append(" no result, ").append(c[3]).append(" not run\n");
         return sb.toString();
     }
 }

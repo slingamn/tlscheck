@@ -59,6 +59,7 @@ test.
 |---|---|
 | grey dash | not run yet (a spinner while running) |
 | grey cloud with a slash | network problem: DNS failure, connection refused or unreachable, timeout, or another error before TLS completed. Never counts as a pass. |
+| grey warning triangle | no result because the app hit an internal error while testing this endpoint (details on the endpoint's screen). Never counts as a pass. |
 | green check | **pass**: connected, as expected |
 | green shield | **pass**: rejected, as expected; or connected with a TLS version below the endpoint's minimum, when rejection was expected |
 | red ✕ | **fail**: rejected, but should have connected; or connected with a TLS version below the endpoint's minimum |

@@ -16,8 +16,8 @@
     <string name="move_up">Move up</string>
     <string name="move_down">Move down</string>
     <string name="empty_list">No endpoints. Tap + to add one.</string>
-    <string name="summary" tools:ignore="PluralsCandidate">%1$d passed · %2$d failed · %3$d network · %4$d not run</string>
-    <string name="summary_running" tools:ignore="PluralsCandidate">Running… %1$d passed · %2$d failed · %3$d network · %4$d to go</string>
+    <string name="summary" tools:ignore="PluralsCandidate">%1$d passed · %2$d failed · %3$d no result · %4$d not run</string>
+    <string name="summary_running" tools:ignore="PluralsCandidate">Running… %1$d passed · %2$d failed · %3$d no result · %4$d to go</string>
     <string name="row_testing">Testing…</string>
     <string name="row_not_run_connect">Not run — expects to connect</string>
     <string name="row_with_min">%1$s (minimum %2$s)</string>

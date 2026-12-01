@@ -5,6 +5,7 @@ enum Status {
     NOT_RUN("Not run yet", false, false),
     RUNNING("Running…", false, false),
     NETWORK("Network problem: no TLS result", false, false),
+    ERROR("No result: internal app error (see details)", false, false),
     PASS_CONNECTED("Pass: connected, as expected", true, false),
     PASS_REJECTED("Pass: rejected, as expected", true, false),
     PASS_TLS_VERSION("Pass: TLS version below the required minimum, as expected", true, false),
@@ -43,6 +44,8 @@ enum Status {
                 return expectConnect ? FAIL_TLS_VERSION : PASS_TLS_VERSION;
             case REJECTED:
                 return expectConnect ? FAIL_REJECTED : PASS_REJECTED;
+            case ERROR:
+                return ERROR;
             case NETWORK:
             default:
                 return NETWORK;

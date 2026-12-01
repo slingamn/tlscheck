@@ -7,5 +7,7 @@ enum Category {
     /** TLS was refused: untrusted chain, expired, hostname mismatch, handshake failure. */
     REJECTED,
     /** No TLS verdict: DNS failure, TCP refused/unreachable, timeout, or other I/O error. */
-    NETWORK
+    NETWORK,
+    /** No verdict because the app itself failed unexpectedly while testing. */
+    ERROR
 }
