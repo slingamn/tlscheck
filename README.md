@@ -155,3 +155,15 @@ builds are signed with the debug key so they can be sideloaded directly:
 
 Use **⋮ → Share report** or **⋮ → Save report** to get the results off the
 device.
+
+## Versions
+
+The version is set in `app/build.gradle.kts`: `versionName` is the version
+users see (e.g. `0.0.1`), and `versionCode` goes up by one with every release.
+Both are plain literals, because F-Droid reads them as text. Each release
+commit is tagged `v<versionName>` with an annotated tag, e.g. `v0.0.1`.
+
+## License
+
+0BSD; see `LICENSE`. The icon shapes in `app/src/main/res/drawable/` that
+say so come from Material Icons (Apache License 2.0).

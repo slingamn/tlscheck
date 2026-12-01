@@ -13,8 +13,10 @@ android {
     // so results are comparable across all supported versions.
     minSdk = 24
     targetSdk = 34
+    // Releases: bump versionCode by one and set versionName, as plain
+    // literals (F-Droid reads them as text), then tag the commit v<versionName>.
     versionCode = 1
-    versionName = "1.0"
+    versionName = "0.0.1"
   }
 
   buildTypes {

@@ -159,5 +159,8 @@ signed by a compromised intermediate.
 
 - Commit to `master` only when the user asks; the user tests on a real
   device first.
+- Releases (aiming for F-Droid eventually): bump `versionCode` by one and
+  set `versionName` in `app/build.gradle.kts` (plain literals), commit, then
+  an annotated tag `v<versionName>`. 0.0.1 = versionCode 1. License: 0BSD.
 - Testing is by sideloading `app/build/outputs/apk/release/app-release.apk`
   onto real devices, not emulators.
