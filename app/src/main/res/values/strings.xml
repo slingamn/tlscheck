@@ -61,7 +61,7 @@
     <string name="expect_with_min">%1$s; minimum %2$s</string>
     <string name="expected_result_value">Expected: %1$s</string>
     <string name="system_info_title">System info</string>
-    <string name="no_result_yet">This endpoint has not been tested yet. Use Run all on the main screen.</string>
+    <string name="no_result_yet">This endpoint hasn\'t been tested yet. Tap Run again above to test it, or Run all on the main screen to test every endpoint.</string>
     <string name="loading">Loading…</string>
     <string name="endpoint_deleted">This endpoint no longer exists.</string>
 </resources>

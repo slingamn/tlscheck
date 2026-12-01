@@ -67,7 +67,11 @@ signed by a compromised intermediate.
 ## Code map (`app/src/main/java/network/stronghold/tlscheck/`)
 
 - Plain Java, no Android imports (JVM-testable): `Address` (parse
-  host / host:port / https URL), `Category`, `Status`, `TlsVersion`,
+  host / host:port / https URL with `java.net.URI`; names with underscores
+  or non-ASCII characters are refused, and that's intentional (the user's
+  call, after a review flagged it): public CAs don't issue certificates for
+  underscore names, and internationalised names can be entered in their
+  `xn--` form), `Category`, `Status`, `TlsVersion`,
   `CertIds` (serial, SHA-256 and SPKI SHA-256 as uppercase hex, no
   separators; checked against `openssl` for RSA and EC certs), `IssuerCheck`
   ("issued by" for each chain certificate: matched by canonical
