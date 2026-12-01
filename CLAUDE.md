@@ -67,8 +67,11 @@ signed by a compromised intermediate.
 - Plain Java, no Android imports (JVM-testable): `Address` (parse
   host / host:port / https URL), `Category`, `Status`, `TlsVersion`,
   `CertIds` (serial, SHA-256 and SPKI SHA-256 as uppercase hex, no
-  separators; checked against `openssl` for RSA and EC certs), and
-  `FailureClassifier`.
+  separators; checked against `openssl` for RSA and EC certs), `IssuerCheck`
+  ("issued by" for each chain certificate: matched by canonical
+  `X500Principal` *and* verified by signature against chain certs, then
+  system CAs; flags name matches whose key didn't sign; informational only,
+  separate from Android's verdict), and `FailureClassifier`.
   - `FailureClassifier`: the category comes from exception types only
     (network causes first). The short reason comes from the first of three
     layers: `CertPathValidatorException` reason code, a table of known

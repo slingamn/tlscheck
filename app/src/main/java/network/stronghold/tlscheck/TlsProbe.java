@@ -16,7 +16,6 @@ import java.security.cert.X509Certificate;
 import java.text.SimpleDateFormat;
 import java.util.Collections;
 import java.util.Enumeration;
-import java.util.HashSet;
 import java.util.Locale;
 import java.util.Set;
 import java.util.TimeZone;
@@ -67,7 +66,7 @@ final class TlsProbe {
     }
 
     /** Subjects of the CA certificates in the system (not user-installed) trust store. */
-    private final Set<String> systemCaSubjects = new HashSet<>();
+    private final IssuerCheck issuers = new IssuerCheck();
     private int userCaCount;
     private String trustStoreError;
 
@@ -80,7 +79,7 @@ final class TlsProbe {
                 Certificate c = ks.getCertificate(alias);
                 if (!(c instanceof X509Certificate)) continue;
                 if (alias.startsWith("system:")) {
-                    systemCaSubjects.add(((X509Certificate) c).getSubjectX500Principal().getName());
+                    issuers.addSystemCa((X509Certificate) c);
                 } else if (alias.startsWith("user:")) {
                     userCaCount++;
                 }
@@ -111,7 +110,7 @@ final class TlsProbe {
         if (trustStoreError != null) {
             sb.append("System CA store: error: ").append(trustStoreError).append('\n');
         } else {
-            sb.append("System CA store: ").append(systemCaSubjects.size())
+            sb.append("System CA store: ").append(issuers.size())
                     .append(" system CAs, ").append(userCaCount)
                     .append(" user CAs (user CAs are not trusted by this app)\n");
         }
@@ -250,6 +249,10 @@ final class TlsProbe {
     private void appendChain(StringBuilder sb, String title, Certificate[] chain) {
         if (chain == null || chain.length == 0) return;
         sb.append(title).append(":\n");
+        X509Certificate[] x509 = new X509Certificate[chain.length];
+        for (int i = 0; i < chain.length; i++) {
+            if (chain[i] instanceof X509Certificate) x509[i] = (X509Certificate) chain[i];
+        }
         for (int i = 0; i < chain.length; i++) {
             if (!(chain[i] instanceof X509Certificate)) {
                 sb.append("  [").append(i).append("] ").append(chain[i].getType()).append('\n');
@@ -262,10 +265,13 @@ final class TlsProbe {
             sb.append("      issuer:  ").append(issuer).append('\n');
             sb.append("      valid:   ").append(formatDate(c.getNotBefore()))
                     .append(" to ").append(formatDate(c.getNotAfter())).append('\n');
+            sb.append("      issued by: ");
             if (trustStoreError == null) {
-                sb.append("      issuer in system CA store: ")
-                        .append(systemCaSubjects.contains(issuer) ? "yes" : "no").append('\n');
+                sb.append(issuers.describe(x509, i));
+            } else {
+                sb.append("unknown (system CA store unavailable)");
             }
+            sb.append('\n');
             sb.append("      serial:  ").append(CertIds.serial(c)).append('\n');
             try {
                 sb.append("      SHA-256: ").append(CertIds.sha256(c)).append('\n');

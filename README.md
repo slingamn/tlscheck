@@ -32,11 +32,18 @@ test.
   "Not run", and finished results are kept.
 - **Tap** an endpoint for its full result: verdict, failure type, error
   chain, TLS version and cipher, and the certificate chain the server sent.
-  For each certificate: subject, issuer, validity, whether the issuer is in
-  the device's system CA store, the serial number, the SHA-256 fingerprint,
+  For each certificate: subject, issuer, validity, what issued it, the serial
+  number, the SHA-256 fingerprint,
   and the SHA-256 of its public key (SPKI), the kind of hash Android's
   certificate blocklist uses. All in plain hex, ready to paste into tools such
-  as crt.sh. Its top bar
+  as crt.sh.
+- "Issued by" says where each certificate's issuer was found, checked by
+  signature, not just by name: another certificate in the chain, a system CA,
+  itself (self-signed), or nowhere known. It also flags a certificate whose
+  issuer name matches a system CA whose key didn't sign it. This is the app's
+  own analysis, for information: Android's verdict is the result and reason
+  above. For example, a blocklisted intermediate can still show a verified
+  system CA as its issuer. Its top bar
   has **Run again** (retest just this endpoint), **Edit**, and **Delete**
   (trash icon).
 - **System info** (ⓘ) opens the System info screen: device, Android version and security
