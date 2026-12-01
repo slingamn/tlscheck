@@ -149,17 +149,23 @@ final class TlsProbe {
      * metadata package (Google builds), or the AOSP equivalent.
      */
     private static String systemUpdateVersion(Context context) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return "none (mainline modules start with Android 10)";
         PackageManager pm = context.getPackageManager();
         for (String pkg : new String[] {
                 "com.google.android.modulemetadata", "com.android.modulemetadata"}) {
             try {
                 PackageInfo info = pm.getPackageInfo(pkg, 0);
-                return pkg + " " + info.versionName + " (" + info.getLongVersionCode() + ")";
+                return pkg + " " + info.versionName + " (" + versionCode(info) + ")";
             } catch (PackageManager.NameNotFoundException ignored) {
                 // try the next name
             }
         }
         return "not found";
+    }
+
+    @SuppressWarnings("deprecation") // versionCode is the only choice before Android 9
+    private static long versionCode(PackageInfo info) {
+        return Build.VERSION.SDK_INT >= Build.VERSION_CODES.P ? info.getLongVersionCode() : info.versionCode;
     }
 
     @SuppressWarnings("deprecation") // getVersionStr() is not in the Android API
@@ -168,11 +174,14 @@ final class TlsProbe {
     }
 
     private static String conscryptModuleVersion(Context context) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+            return "none (before Android 10, Conscrypt is part of the system image)";
+        }
         PackageManager pm = context.getPackageManager();
         for (String pkg : new String[] {"com.google.android.conscrypt", "com.android.conscrypt"}) {
             try {
                 PackageInfo info = pm.getPackageInfo(pkg, PackageManager.MATCH_APEX);
-                return pkg + " " + info.getLongVersionCode();
+                return pkg + " " + versionCode(info);
             } catch (PackageManager.NameNotFoundException ignored) {
                 // try the next name
             }

@@ -11,6 +11,7 @@
     <string name="action_share">Share report</string>
     <string name="action_save_report">Save report</string>
     <string name="report_saved">Saved to Documents/TLS Check/%1$s</string>
+    <string name="report_saved_as">Saved %1$s</string>
     <string name="report_save_failed">Couldn\'t save the report: %1$s</string>
     <string name="action_reset">Reset to defaults</string>
     <string name="add_endpoint">Add endpoint</string>

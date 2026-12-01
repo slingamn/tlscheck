@@ -1,6 +1,6 @@
 # TLS Check
 
-A minimal Android app (Android 10 / API 29 through Android 14 / API 34) that checks
+A minimal Android app (Android 7.0 / API 24 through Android 14 / API 34) that checks
 whether the **platform TLS stack and system trust store** can connect to a list
 of endpoints.
 
@@ -61,7 +61,9 @@ test.
   any test has run (system info is useful on its own; untested endpoints are
   listed as not run). **⋮ → Save report** writes the same text to
   `Documents/TLS Check/tls-check-<device model>-<date>-<time>.txt`, visible
-  in the Files app. **⋮ → Reset to defaults** restores the default list.
+  in the Files app. On Android 7-9 it opens the system "Save as" picker
+  instead, with the same file name suggested, so that the app needs no
+  storage permission. **⋮ → Reset to defaults** restores the default list.
 
 ### Status icons
 
@@ -107,6 +109,22 @@ On Android 14 the Conscrypt module also carries the updatable CA store; on
 Android 10-13 the CA store is part of the system image and changes only with
 OS updates. Results on older versions may legitimately differ: devices that
 have not received OS updates have older root stores.
+
+On Android 7-9, Conscrypt is part of the system image, not an updatable
+module, so the Conscrypt module and Google Play system update lines say
+"none". Expect differences there that are real, not app bugs:
+
+- No TLS 1.3 (added in Android 10), so an endpoint that requires TLS 1.3
+  fails, e.g. `www.google.com` in the default list.
+- Certificate blocklist and root store as of the device's last OS update.
+  For example, Android 7.0 lacks the Let's Encrypt root (added in 7.1.1).
+  The eMudhra endpoints may connect, or be rejected for another reason such
+  as an untrusted root; the row text says which.
+
+Android 7.0 is the oldest version supported because it is the first where
+apps don't trust user-installed CAs by default, so results are comparable
+across all supported versions. On Android 7-9 the app uses a light theme
+(dark mode arrived in Android 10).
 
 ## Endpoints
 

@@ -7,7 +7,11 @@ import android.database.Cursor;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Environment;
+import android.provider.DocumentsContract;
 import android.provider.MediaStore;
+import android.provider.OpenableColumns;
+
+import androidx.annotation.RequiresApi;
 
 import java.io.IOException;
 import java.io.OutputStream;
@@ -17,9 +21,10 @@ import java.util.Date;
 import java.util.Locale;
 
 /**
- * Saves a report as a text file in Documents/TLS Check/ through MediaStore,
- * which needs no storage permission on Android 10+ and leaves the file
- * visible in the Files app.
+ * Saves a report as a text file. Android 10+: in Documents/TLS Check/
+ * through MediaStore, which needs no storage permission and leaves the file
+ * visible in the Files app. Android 7-9: to a file the user picked with the
+ * system "Save as" picker (see ReportActions), also without a permission.
  */
 final class ReportSaver {
     static final String FOLDER = "TLS Check";
@@ -27,6 +32,7 @@ final class ReportSaver {
     private ReportSaver() { }
 
     /** Writes the text and returns the file's name, or throws on failure. Call off the main thread. */
+    @RequiresApi(Build.VERSION_CODES.Q)
     static String save(Context context, String text) throws IOException {
         ContentResolver resolver = context.getContentResolver();
         ContentValues values = new ContentValues();
@@ -54,8 +60,45 @@ final class ReportSaver {
         }
     }
 
+    /**
+     * Android 7-9: writes the text to a document the "Save as" picker
+     * created, and returns its name. Call off the main thread.
+     */
+    static String saveTo(Context context, Uri uri, String text) throws IOException {
+        ContentResolver resolver = context.getContentResolver();
+        try {
+            try (OutputStream out = resolver.openOutputStream(uri, "w")) {
+                if (out == null) throw new IOException("couldn't open the file for writing");
+                out.write(text.getBytes(StandardCharsets.UTF_8));
+            }
+        } catch (IOException | RuntimeException e) {
+            discard(context, uri); // leave nothing half-written
+            throw e instanceof IOException ? (IOException) e : new IOException(e.getMessage(), e);
+        }
+        return pickedName(resolver, uri);
+    }
+
+    /** Deletes a document the picker created, if possible. */
+    static void discard(Context context, Uri uri) {
+        try {
+            DocumentsContract.deleteDocument(context.getContentResolver(), uri);
+        } catch (Exception ignored) {
+            // nothing more to do
+        }
+    }
+
+    private static String pickedName(ContentResolver resolver, Uri uri) {
+        try (Cursor c = resolver.query(uri,
+                new String[] {OpenableColumns.DISPLAY_NAME}, null, null, null)) {
+            if (c != null && c.moveToFirst() && c.getString(0) != null) return c.getString(0);
+        } catch (RuntimeException ignored) {
+            // fall back to the URI
+        }
+        return uri.getLastPathSegment();
+    }
+
     /** tls-check-<model>-<yyyyMMdd-HHmmss>.txt */
-    private static String fileName() {
+    static String fileName() {
         String model = Build.MODEL == null ? "device" : Build.MODEL.replaceAll("[^A-Za-z0-9-]", "-");
         String time = new SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(new Date());
         return "tls-check-" + model + "-" + time + ".txt";

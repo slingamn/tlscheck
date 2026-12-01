@@ -8,10 +8,10 @@ android {
 
   defaultConfig {
     applicationId = "network.stronghold.tlscheck"
-    // Supports Android 10 (API 29) through Android 14 (API 34). API 29 is the
-    // first release where Conscrypt is an updatable mainline module, so its
-    // version can be read via PackageManager.MATCH_APEX.
-    minSdk = 29
+    // Supports Android 7.0 (API 24) through Android 14 (API 34). API 24 is
+    // the first release where apps don't trust user-installed CAs by default,
+    // so results are comparable across all supported versions.
+    minSdk = 24
     targetSdk = 34
     versionCode = 1
     versionName = "1.0"

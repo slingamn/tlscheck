@@ -26,9 +26,17 @@ signed by a compromised intermediate.
     (about 2 MB, so 2.2 MB before RecyclerView). RecyclerView brings AndroidX
     core, lifecycle and coroutines, for 5.7 MB in total. Minification (R8) is
     off; turning it on would shrink this a lot, but hasn't been tried.
-- **minSdk 29 (Android 10), targetSdk 34 (Android 14).** API 29 is where
-  Conscrypt became an updatable mainline module (its version is read via
-  `PackageManager.MATCH_APEX`). The `OldTargetApi` lint warning is expected.
+- **minSdk 24 (Android 7.0), targetSdk 34 (Android 14).** API 24 is the
+  first release where apps don't trust user CAs by default, so results are
+  comparable across versions; don't go lower. API 29+ only, behind
+  `SDK_INT` checks: the Conscrypt / Google Play system update module
+  versions (`PackageManager.MATCH_APEX`; "none" before 29), MediaStore
+  Save report (7-9 use the `ACTION_CREATE_DOCUMENT` picker instead: no new
+  permissions, by the user's decision), and the DayNight theme
+  (`values-v29/themes.xml`; 7-9 get `Theme.DeviceDefault.Light`). The
+  adaptive icon is in `mipmap-anydpi-v26`; 7.x uses the webp mipmaps. No
+  device or emulator below Android 13 has been tested so far. The
+  `OldTargetApi` lint warning is expected.
 - **The test is the TLS handshake plus the default hostname check only**:
   TCP connect, `HttpsURLConnection.getDefaultSSLSocketFactory()
   .createSocket(raw, host, port, true)`, `startHandshake()`, then
@@ -126,7 +134,9 @@ signed by a compromised intermediate.
   bar and a discard prompt on Back.
 - `EndpointDialogs` (shared `checkNotRunning`, `confirmDelete`),
   `SystemInfoActivity`, `StatusViews` (status -> icon), `ReportSaver`
-  (MediaStore, `Documents/TLS Check/`).
+  (MediaStore, `Documents/TLS Check/`; on 7-9, writes to the document the
+  "Save as" picker returns, which `ReportActions` starts and the activities
+  forward from `onActivityResult`).
 
 ## Building and checking
 

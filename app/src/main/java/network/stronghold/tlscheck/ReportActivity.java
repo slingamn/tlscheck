@@ -1,6 +1,7 @@
 package network.stronghold.tlscheck;
 
 import android.app.Activity;
+import android.content.Intent;
 import android.os.Bundle;
 import android.view.Menu;
 import android.view.MenuItem;
@@ -39,6 +40,12 @@ public class ReportActivity extends Activity {
         menu.findItem(R.id.action_share).setEnabled(ready);
         menu.findItem(R.id.action_save_report).setEnabled(ready);
         return true;
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        ReportActions.onActivityResult(this, requestCode, resultCode, data);
     }
 
     @Override
