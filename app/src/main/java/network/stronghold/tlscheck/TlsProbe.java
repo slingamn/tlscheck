@@ -266,6 +266,13 @@ final class TlsProbe {
                 sb.append("      issuer in system CA store: ")
                         .append(systemCaSubjects.contains(issuer) ? "yes" : "no").append('\n');
             }
+            sb.append("      serial:  ").append(CertIds.serial(c)).append('\n');
+            try {
+                sb.append("      SHA-256: ").append(CertIds.sha256(c)).append('\n');
+            } catch (CertificateException e) {
+                sb.append("      SHA-256: unavailable (").append(describe(e)).append(")\n");
+            }
+            sb.append("      SPKI SHA-256: ").append(CertIds.spkiSha256(c)).append('\n');
         }
     }
 

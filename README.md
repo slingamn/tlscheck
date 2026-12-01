@@ -31,8 +31,12 @@ test.
   **Stop** (■): the test in progress is cut off and its row goes back to
   "Not run", and finished results are kept.
 - **Tap** an endpoint for its full result: verdict, failure type, error
-  chain, TLS version and cipher, and the certificate chain the server sent
-  with whether each issuer is in the device's system CA store. Its top bar
+  chain, TLS version and cipher, and the certificate chain the server sent.
+  For each certificate: subject, issuer, validity, whether the issuer is in
+  the device's system CA store, the serial number, the SHA-256 fingerprint,
+  and the SHA-256 of its public key (SPKI), the kind of hash Android's
+  certificate blocklist uses. All in plain hex, ready to paste into tools such
+  as crt.sh. Its top bar
   has **Run again** (retest just this endpoint), **Edit**, and **Delete**
   (trash icon).
 - **System info** (ⓘ) opens the System info screen: device, Android version and security
