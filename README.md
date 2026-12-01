@@ -48,8 +48,12 @@ test.
   (trash icon).
 - **System info** (ⓘ) opens the System info screen: device, Android version and security
   patch, build, TLS provider, Conscrypt module version and CA store counts.
-- **⋮ → Share report** sends a text report (system info, every endpoint's
-  result, summary). **⋮ → Save report** writes the same text to
+- **⋮ → View report** shows the full text report: system info, every
+  endpoint's result, and a summary. It has Share and Save buttons that send
+  exactly what's on screen. **⋮ → Share report** sends the same text
+  directly. These are available whenever no run is in progress, even before
+  any test has run (system info is useful on its own; untested endpoints are
+  listed as not run). **⋮ → Save report** writes the same text to
   `Documents/TLS Check/tls-check-<device model>-<date>-<time>.txt`, visible
   in the Files app. **⋮ → Reset to defaults** restores the default list.
 

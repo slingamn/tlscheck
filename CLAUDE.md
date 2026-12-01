@@ -96,7 +96,13 @@ signed by a compromised intermediate.
   crashes the app on Android, rather than being swallowed.
 - `MainActivity`: list (`RecyclerView`; drag via the ≡ handle only, saved
   on drop with `TestRunner.move`; Move up/down accessibility actions), menu
-  (Run all / Stop, System info, Share, Save report, Reset), + button.
+  (Run all / Stop, System info, View report, Share, Save report, Reset),
+  + button.
+- Reports: `TestRunner.buildReport(callback)` always produces one (if no run
+  has happened, system info is gathered on demand). View, Share and Save are
+  enabled whenever no run is in progress (the user's call: system info alone
+  is worth reporting). `ReportActivity` shows it, with Share/Save of the shown
+  text; `ReportActions` holds the shared share/save code.
 - `ResultActivity`: one endpoint's result, plus its actions: Run again
   (`TestRunner.runOne`), Edit, Delete. There's no long-press on the list.
 - `EditEndpointActivity`: full-screen add/edit form, with Save in the action

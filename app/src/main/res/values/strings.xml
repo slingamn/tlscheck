@@ -6,6 +6,8 @@
     <string name="action_run">Run all</string>
     <string name="action_stop">Stop</string>
     <string name="action_info">System info</string>
+    <string name="action_view_report">View report</string>
+    <string name="report_title">Report</string>
     <string name="action_share">Share report</string>
     <string name="action_save_report">Save report</string>
     <string name="report_saved">Saved to Documents/TLS Check/%1$s</string>

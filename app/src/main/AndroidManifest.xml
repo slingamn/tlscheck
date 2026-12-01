@@ -28,6 +28,10 @@
             android:parentActivityName=".MainActivity"
             android:windowSoftInputMode="stateVisible|adjustResize" />
         <activity
+            android:name=".ReportActivity"
+            android:exported="false"
+            android:parentActivityName=".MainActivity" />
+        <activity
             android:name=".SystemInfoActivity"
             android:exported="false"
             android:parentActivityName=".MainActivity" />

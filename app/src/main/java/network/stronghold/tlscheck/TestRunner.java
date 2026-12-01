@@ -13,6 +13,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.function.Consumer;
 
 /**
  * Process-wide holder for the endpoint list, each entry's latest status and
@@ -95,7 +96,6 @@ final class TestRunner {
         notifyChanged();
     }
 
-    boolean hasResults() { return lastEnvironment != null; }
 
     List<Entry> entries() {
         List<Entry> list = new ArrayList<>();
@@ -298,10 +298,26 @@ final class TestRunner {
         return new int[] {passed, failed, noResult, notRun};
     }
 
-    /** The full text report for sharing: system info, each entry, then a summary. */
-    String shareReport() {
+    /**
+     * Builds the full text report (system info, each entry, summary) and
+     * passes it to the callback on the main thread. There is always a report:
+     * if no test has run since the app started, system info is gathered now,
+     * in the background, and every endpoint is listed as not run.
+     */
+    void buildReport(Consumer<String> callback) {
+        if (lastEnvironment != null) {
+            callback.accept(report(lastEnvironment));
+            return;
+        }
+        executor.execute(() -> {
+            String environment = environmentReport(new TlsProbe());
+            main.post(() -> callback.accept(report(environment)));
+        });
+    }
+
+    private String report(String environment) {
         StringBuilder sb = new StringBuilder("TLS Check report\n\n");
-        if (lastEnvironment != null) sb.append(lastEnvironment).append('\n');
+        sb.append(environment).append('\n');
         for (Entry e : entries()) {
             sb.append("Address: ").append(e.endpoint.address).append('\n');
             sb.append("Expected: ").append(e.endpoint.expectationText()).append('\n');

@@ -3,13 +3,10 @@ package network.stronghold.tlscheck;
 import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.app.AlertDialog;
-import android.content.Context;
 import android.content.Intent;
 import android.content.res.TypedArray;
 import android.graphics.drawable.Drawable;
 import android.os.Bundle;
-import android.os.Handler;
-import android.os.Looper;
 import android.view.LayoutInflater;
 import android.view.Menu;
 import android.view.MenuItem;
@@ -20,7 +17,6 @@ import android.view.accessibility.AccessibilityNodeInfo;
 import android.widget.ImageView;
 import android.widget.ProgressBar;
 import android.widget.TextView;
-import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.recyclerview.widget.DividerItemDecoration;
@@ -106,8 +102,10 @@ public class MainActivity extends Activity implements TestRunner.Listener {
         run.setEnabled(enabled);
         run.getIcon().mutate().setAlpha(enabled ? 255 : 96);
         menu.findItem(R.id.action_reset).setEnabled(!running);
-        menu.findItem(R.id.action_share).setEnabled(!running && runner.hasResults());
-        menu.findItem(R.id.action_save_report).setEnabled(!running && runner.hasResults());
+        // A report is always available (system info at least), except mid-run.
+        menu.findItem(R.id.action_view_report).setEnabled(!running);
+        menu.findItem(R.id.action_share).setEnabled(!running);
+        menu.findItem(R.id.action_save_report).setEnabled(!running);
         return true;
     }
 
@@ -119,40 +117,18 @@ public class MainActivity extends Activity implements TestRunner.Listener {
             else runner.runAll();
         } else if (id == R.id.action_info) {
             startActivity(new Intent(this, SystemInfoActivity.class));
+        } else if (id == R.id.action_view_report) {
+            startActivity(new Intent(this, ReportActivity.class));
         } else if (id == R.id.action_share) {
-            share();
+            runner.buildReport(text -> ReportActions.share(this, text));
         } else if (id == R.id.action_save_report) {
-            saveReport();
+            runner.buildReport(text -> ReportActions.save(this, text));
         } else if (id == R.id.action_reset) {
             confirmReset();
         } else {
             return super.onOptionsItemSelected(item);
         }
         return true;
-    }
-
-    private void share() {
-        Intent send = new Intent(Intent.ACTION_SEND);
-        send.setType("text/plain");
-        send.putExtra(Intent.EXTRA_SUBJECT, "TLS Check report");
-        send.putExtra(Intent.EXTRA_TEXT, runner.shareReport());
-        startActivity(Intent.createChooser(send, getString(R.string.share_chooser)));
-    }
-
-    private void saveReport() {
-        String text = runner.shareReport();
-        Context app = getApplicationContext();
-        new Thread(() -> {
-            String message;
-            try {
-                message = app.getString(R.string.report_saved, ReportSaver.save(app, text));
-            } catch (Exception e) {
-                message = app.getString(R.string.report_save_failed, e.getMessage());
-            }
-            String m = message;
-            new Handler(Looper.getMainLooper()).post(
-                    () -> Toast.makeText(app, m, Toast.LENGTH_LONG).show());
-        }, "save-report").start();
     }
 
     private void confirmReset() {
