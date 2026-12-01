@@ -1,4 +1,4 @@
-package network.stronghold.tlstest;
+package network.stronghold.tlscheck;
 
 import java.net.URI;
 import java.net.URISyntaxException;

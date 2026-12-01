@@ -1,4 +1,4 @@
-package network.stronghold.tlstest;
+package network.stronghold.tlscheck;
 
 import android.annotation.SuppressLint;
 import android.content.Context;
@@ -39,6 +39,32 @@ import javax.net.ssl.X509ExtendedTrustManager;
  */
 final class TlsProbe {
     private static final int TIMEOUT_MS = 15_000;
+
+    /** The socket of the connection in progress, so cancel() can close it from another thread. */
+    private volatile Socket current;
+    private volatile boolean cancelled;
+
+    /**
+     * Aborts the connection in progress (a blocked connect or handshake
+     * throws at once) and makes later connections fail immediately. The
+     * caller discards the result.
+     */
+    void cancel() {
+        cancelled = true;
+        Socket s = current;
+        if (s != null) {
+            try { s.close(); } catch (Exception ignored) { }
+        }
+    }
+
+    /** Creates a socket registered for cancel(). */
+    private Socket newSocket() throws java.io.IOException {
+        if (cancelled) throw new java.io.IOException("cancelled");
+        Socket s = new Socket();
+        current = s;
+        if (cancelled) s.close(); // cancel() raced with us
+        return s;
+    }
 
     /** Subjects of the CA certificates in the system (not user-installed) trust store. */
     private final Set<String> systemCaSubjects = new HashSet<>();
@@ -125,8 +151,9 @@ final class TlsProbe {
 
         long start = System.nanoTime();
         Certificate[] chain = null;
-        Socket raw = new Socket();
+        Socket raw = null;
         try {
+            raw = newSocket();
             raw.connect(new InetSocketAddress(host, port), TIMEOUT_MS);
             raw.setSoTimeout(TIMEOUT_MS);
             // Passing the host name gives SNI and the hostname-aware trust check.
@@ -146,7 +173,7 @@ final class TlsProbe {
                 sb.append("Cipher: ").append(session.getCipherSuite()).append('\n');
                 appendChain(sb, "Certificate chain sent by server", chain);
                 return new Result(Category.CONNECTED,
-                        "connected: " + session.getProtocol(), sb.toString());
+                        "Connected — " + session.getProtocol(), sb.toString());
             }
         } catch (Exception e) {
             long ms = (System.nanoTime() - start) / 1_000_000;
@@ -154,7 +181,7 @@ final class TlsProbe {
             sb.append("Result: ").append(failure.category == Category.REJECTED
                     ? "REJECTED" : "NO TLS RESULT (network problem)")
                     .append(" (").append(ms).append(" ms)\n");
-            sb.append("Failure type: ").append(failure.description).append('\n');
+            sb.append(failure.description()).append('\n');
             sb.append("Error: ").append(describeChain(e));
             if (chain != null) {
                 // The handshake completed (e.g. hostname mismatch), so the
@@ -163,10 +190,9 @@ final class TlsProbe {
             } else if (failure.category == Category.REJECTED) {
                 diagnose(sb, host, port);
             }
-            String prefix = failure.category == Category.REJECTED ? "rejected: " : "network: ";
-            return new Result(failure.category, prefix + failure.label, sb.toString());
+            return new Result(failure.category, failure.summary(), sb.toString());
         } finally {
-            try { raw.close(); } catch (Exception ignored) { }
+            if (raw != null) try { raw.close(); } catch (Exception ignored) { }
         }
     }
 
@@ -195,7 +221,7 @@ final class TlsProbe {
             SSLContext ctx = SSLContext.getInstance("TLS");
             ctx.init(null, new TrustManager[] {recorder}, null);
 
-            Socket raw = new Socket();
+            Socket raw = newSocket();
             try {
                 raw.connect(new InetSocketAddress(host, port), TIMEOUT_MS);
                 raw.setSoTimeout(TIMEOUT_MS);
@@ -266,7 +292,7 @@ final class TlsProbe {
     /** The outcome of testing one endpoint. */
     static final class Result {
         final Category category;
-        /** One line for the list row, e.g. "rejected: untrusted chain". */
+        /** One line for the list row, e.g. "Rejected — untrusted root". */
         final String summary;
         /** Full multi-line report for the details screen and shared report. */
         final String report;

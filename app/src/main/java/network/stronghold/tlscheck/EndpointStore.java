@@ -1,4 +1,4 @@
-package network.stronghold.tlstest;
+package network.stronghold.tlscheck;
 
 import android.content.Context;
 import android.content.SharedPreferences;
@@ -17,7 +17,7 @@ import java.util.List;
 /** Saves the endpoint list as JSON in SharedPreferences; defaults come from res/raw. */
 final class EndpointStore {
     private static final String TAG = "EndpointStore";
-    private static final String PREFS = "tlstest";
+    private static final String PREFS = "tlscheck";
     private static final String KEY = "endpoints_v2";
     /** The free-text list used by version 1 of the app; no longer read. */
     private static final String OLD_KEY = "endpoints";

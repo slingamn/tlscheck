@@ -1,4 +1,4 @@
-package network.stronghold.tlstest;
+package network.stronghold.tlscheck;
 
 import android.app.Activity;
 import android.content.Intent;

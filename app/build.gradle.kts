@@ -3,11 +3,11 @@ plugins {
 }
 
 android {
-  namespace = "network.stronghold.tlstest"
+  namespace = "network.stronghold.tlscheck"
   compileSdk = 36
 
   defaultConfig {
-    applicationId = "network.stronghold.tlstest"
+    applicationId = "network.stronghold.tlscheck"
     // Supports Android 10 (API 29) through Android 14 (API 34). API 29 is the
     // first release where Conscrypt is an updatable mainline module, so its
     // version can be read via PackageManager.MATCH_APEX.

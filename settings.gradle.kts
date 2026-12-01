@@ -14,6 +14,6 @@ dependencyResolutionManagement {
   }
 }
 
-rootProject.name = "TLS Test"
+rootProject.name = "TLS Check"
 
 include(":app")

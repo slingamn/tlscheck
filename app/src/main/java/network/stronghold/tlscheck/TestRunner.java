@@ -1,4 +1,4 @@
-package network.stronghold.tlstest;
+package network.stronghold.tlscheck;
 
 import android.annotation.SuppressLint;
 import android.content.Context;
@@ -56,6 +56,10 @@ final class TestRunner {
     private final Map<String, Status> statuses = new HashMap<>();
     private final Map<String, TlsProbe.Result> results = new HashMap<>();
     private boolean running;
+    /** Set by stop(); read by the worker thread. */
+    private volatile boolean stopRequested;
+    /** The probe of the run in progress, for stop(). */
+    private volatile TlsProbe currentProbe;
     /** System info captured at the start of the last run, for the shared report. */
     private String lastEnvironment;
 
@@ -74,6 +78,20 @@ final class TestRunner {
     }
 
     boolean isRunning() { return running; }
+
+    boolean isStopping() { return running && stopRequested; }
+
+    /**
+     * Stops the run: aborts the test in progress (its row goes back to Not
+     * run) and skips the rest. Finished results are kept.
+     */
+    void stop() {
+        if (!running || stopRequested) return;
+        stopRequested = true;
+        TlsProbe probe = currentProbe;
+        if (probe != null) probe.cancel();
+        notifyChanged();
+    }
 
     boolean hasResults() { return lastEnvironment != null; }
 
@@ -157,10 +175,13 @@ final class TestRunner {
         final List<Endpoint> snapshot = new ArrayList<>(endpoints);
         notifyChanged();
         executor.execute(() -> {
-            TlsProbe probe = new TlsProbe();
+            TlsProbe probe = startProbe();
             String environment = probe.environmentReport(context);
             main.post(() -> lastEnvironment = environment);
-            for (Endpoint e : snapshot) runEndpoint(probe, e);
+            for (Endpoint e : snapshot) {
+                if (stopRequested) break;
+                runEndpoint(probe, e);
+            }
             main.post(this::finishRun);
         });
     }
@@ -177,7 +198,7 @@ final class TestRunner {
         final Endpoint e = target;
         final boolean needEnvironment = lastEnvironment == null;
         executor.execute(() -> {
-            TlsProbe probe = new TlsProbe();
+            TlsProbe probe = startProbe();
             if (needEnvironment) {
                 String environment = probe.environmentReport(context);
                 main.post(() -> lastEnvironment = environment);
@@ -187,7 +208,19 @@ final class TestRunner {
         });
     }
 
-    /** On the worker thread: marks the endpoint running, tests it, posts the result. */
+    /** On the worker thread: a probe that stop() can cancel. */
+    private TlsProbe startProbe() {
+        TlsProbe probe = new TlsProbe();
+        currentProbe = probe;
+        if (stopRequested) probe.cancel(); // stop() came before the probe existed
+        return probe;
+    }
+
+    /**
+     * On the worker thread: marks the endpoint running, tests it, posts the
+     * result. If the run was stopped meanwhile, the result (most likely an
+     * error caused by the stop itself) is discarded and the row reset.
+     */
     private void runEndpoint(TlsProbe probe, Endpoint e) {
         main.post(() -> {
             statuses.put(e.id, Status.RUNNING);
@@ -198,11 +231,17 @@ final class TestRunner {
             result = probe.probe(Address.parse(e.address));
         } catch (IllegalArgumentException ex) {
             FailureClassifier.Failure f = FailureClassifier.classify(ex);
-            result = new TlsProbe.Result(Category.NETWORK, "network: " + f.label,
-                    "== " + e.address + "\nResult: NO TLS RESULT\nFailure type: "
-                            + f.description + "\n");
+            result = new TlsProbe.Result(Category.NETWORK, f.summary(),
+                    "== " + e.address + "\nResult: NO TLS RESULT\n" + f.description() + "\n");
         }
         final TlsProbe.Result r = result;
+        if (stopRequested) {
+            main.post(() -> {
+                clearResult(e.id);
+                notifyChanged();
+            });
+            return;
+        }
         main.post(() -> {
             statuses.put(e.id, Status.evaluate(e.expectConnect, r.category));
             results.put(e.id, r);
@@ -212,6 +251,8 @@ final class TestRunner {
 
     private void finishRun() {
         running = false;
+        stopRequested = false;
+        currentProbe = null;
         notifyChanged();
     }
 
@@ -229,7 +270,7 @@ final class TestRunner {
 
     /** The full text report for sharing: system info, each entry, then a summary. */
     String shareReport() {
-        StringBuilder sb = new StringBuilder("TLS Test report\n\n");
+        StringBuilder sb = new StringBuilder("TLS Check report\n\n");
         if (lastEnvironment != null) sb.append(lastEnvironment).append('\n');
         for (Entry e : entries()) {
             sb.append("Address: ").append(e.endpoint.address).append('\n');

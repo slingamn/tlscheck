@@ -1,8 +1,9 @@
 # CLAUDE.md
 
 Notes for Claude Code working in this repo. User-facing documentation is in
-`README.md`; the UI redesign plan and its deviations are in
-`docs/ui-redesign-plan.md`.
+`README.md`. Plans and their implementation notes, oldest first:
+`docs/ui-redesign-plan.md`, `docs/device-test-fixes-plan.md`,
+`docs/nits-plan.md`.
 
 ## What this is
 
@@ -45,26 +46,40 @@ signed by a compromised intermediate.
   expect reject.
 - **Release builds are signed with the debug key** for sideloading. The user
   chose not to set up a release key for now.
-- Package / applicationId: `network.stronghold.tlstest`.
+- App name "TLS Check"; package / applicationId `network.stronghold.tlscheck`
+  (renamed from "TLS Test" / `network.stronghold.tlstest` on 2026-12-01;
+  older docs in `docs/` use the old name).
 
-## Code map (`app/src/main/java/network/stronghold/tlstest/`)
+## Code map (`app/src/main/java/network/stronghold/tlscheck/`)
 
 - Plain Java, no Android imports (JVM-testable): `Address` (parse
-  host / host:port / https URL), `Category`, `Status`, `FailureClassifier`
-  (exception cause chain -> category + label; network causes checked first).
+  host / host:port / https URL), `Category`, `Status`, `FailureClassifier`.
+  - `FailureClassifier`: the category comes from exception types only
+    (network causes first). The short reason comes from the first of three
+    layers: `CertPathValidatorException` reason code, a table of known
+    message fragments, then the exception type. It records which layer was
+    used. The message table is from known Conscrypt/BoringSSL wording. The
+    "blocklisted" entry is confirmed on a real device: on the user's Android
+    13 tablet (2026-12-01) the eMudhra endpoints show "Rejected — distrusted
+    certificate (blocklist)". The other entries haven't been seen on a device
+    yet; refine them from real reports.
 - `TlsProbe`: the handshake test, diagnostic retry, system info report.
 - `Endpoint`, `EndpointStore` (JSON in SharedPreferences key `endpoints_v2`).
 - `TestRunner`: process-wide singleton with endpoints, statuses, results
   (memory only) and the background run; activities listen in onStart/onStop.
+  `stop()` cancels the probe in progress (`TlsProbe.cancel()` closes its
+  socket) and discards that result, because the abort itself looks like a
+  failure.
 - `MainActivity`: list (`RecyclerView`; drag via the ≡ handle only, saved
   on drop with `TestRunner.move`; Move up/down accessibility actions), menu
-  (Run all, System info, Share, Reset), + button.
+  (Run all / Stop, System info, Share, Save report, Reset), + button.
 - `ResultActivity`: one endpoint's result, plus its actions: Run again
   (`TestRunner.runOne`), Edit, Delete. There's no long-press on the list.
 - `EditEndpointActivity`: full-screen add/edit form, with Save in the action
   bar and a discard prompt on Back.
 - `EndpointDialogs` (shared `checkNotRunning`, `confirmDelete`),
-  `SystemInfoActivity`, `StatusViews` (status -> icon).
+  `SystemInfoActivity`, `StatusViews` (status -> icon), `ReportSaver`
+  (MediaStore, `Documents/TLS Check/`).
 
 ## Building and checking
 

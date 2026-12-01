@@ -1,4 +1,4 @@
-package network.stronghold.tlstest;
+package network.stronghold.tlscheck;
 
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -24,10 +24,6 @@ final class Endpoint {
 
     Endpoint withChanges(String newAddress, boolean newExpectConnect) {
         return new Endpoint(id, newAddress, newExpectConnect);
-    }
-
-    String expectationLabel() {
-        return expectConnect ? "expect connect" : "expect reject";
     }
 
     JSONObject toJson() throws JSONException {

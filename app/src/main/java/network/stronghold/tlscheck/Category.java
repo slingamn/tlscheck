@@ -1,4 +1,4 @@
-package network.stronghold.tlstest;
+package network.stronghold.tlscheck;
 
 /** What actually happened when an endpoint was tested. */
 enum Category {

@@ -1,4 +1,4 @@
-package network.stronghold.tlstest;
+package network.stronghold.tlscheck;
 
 /** The state shown for an endpoint: what happened, judged against what was expected. */
 enum Status {

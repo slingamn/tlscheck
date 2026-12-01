@@ -1,4 +1,4 @@
-# TLS Test
+# TLS Check
 
 A minimal Android app (Android 10 / API 29 through Android 14 / API 34) that checks
 whether the **platform TLS stack and system trust store** can connect to a list
@@ -21,16 +21,20 @@ test.
 - **Drag the ≡ handle** at the end of a row to reorder the list. TalkBack
   users get "Move up" / "Move down" actions instead.
 - **Run all** (▶ in the top bar) tests every endpoint in order; each row's
-  icon updates as it finishes.
+  icon updates as it finishes. While a run is in progress the button becomes
+  **Stop** (■): the test in progress is cut off and its row goes back to
+  "Not run", and finished results are kept.
 - **Tap** an endpoint for its full result: verdict, failure type, error
   chain, TLS version and cipher, and the certificate chain the server sent
   with whether each issuer is in the device's system CA store. Its top bar
-  has **Run again** (retest just this endpoint), **Edit**, and
-  **⋮ → Delete**.
+  has **Run again** (retest just this endpoint), **Edit**, and **Delete**
+  (trash icon).
 - **System info** (ⓘ) opens the System info screen: device, Android version and security
   patch, build, TLS provider, Conscrypt module version and CA store counts.
 - **⋮ → Share report** sends a text report (system info, every endpoint's
-  result, summary). **⋮ → Reset to defaults** restores the default list.
+  result, summary). **⋮ → Save report** writes the same text to
+  `Documents/TLS Check/tls-check-<device model>-<date>-<time>.txt`, visible
+  in the Files app. **⋮ → Reset to defaults** restores the default list.
 
 ### Status icons
 
@@ -41,13 +45,33 @@ test.
 | green check | **pass**: connected, as expected |
 | green shield | **pass**: rejected, as expected |
 | red ✕ | **fail**: rejected, but should have connected |
-| orange warning | **fail**: connected, but should have been rejected |
+| red warning triangle | **fail**: connected, but should have been rejected |
 
 "Connected" means the TLS handshake completed and the hostname check passed.
 "Rejected" means a TLS-level refusal: untrusted chain, expired or not-yet-valid
-certificate, hostname mismatch, or a handshake failure. Each row's second line
-shows the reason (e.g. "rejected: untrusted chain"), so an expected rejection
-that happened for an unrelated reason is easy to spot.
+certificate, hostname mismatch, or a handshake failure.
+
+Each row's second line says what happened and why, e.g. "Rejected — untrusted
+root" or "Connected — TLSv1.3". The expectation is added only when the result
+didn't match it ("Connected — TLSv1.3 (expected rejection)") or the endpoint
+hasn't been tested yet ("Not run — expects rejection"). So an expected
+rejection that happened for an unrelated reason is easy to spot.
+
+### Where the short reasons come from
+
+The reason is taken from the first of these that gives one, and the details
+screen says which was used:
+
+1. Android's structured reason code on a certificate-path failure (e.g.
+   "untrusted root", "certificate revoked").
+2. A table of known Android / BoringSSL error messages (e.g. "distrusted
+   certificate (blocklist)", "no common TLS version"). This wording comes from
+   the TLS stack's implementation and can change between Android versions.
+3. The type of the error (e.g. "untrusted chain", "hostname mismatch").
+
+The reason never changes whether a result counts as connected, rejected or a
+network problem; that is decided by the error type alone. The full error is
+always on the details screen.
 
 ### System info notes
 
@@ -77,4 +101,5 @@ builds are signed with the debug key so they can be sideloaded directly:
 
     adb install -r app/build/outputs/apk/release/app-release.apk
 
-Use **⋮ → Share report** to send the results from the device.
+Use **⋮ → Share report** or **⋮ → Save report** to get the results off the
+device.
