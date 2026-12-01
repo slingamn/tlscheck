@@ -1,0 +1,74 @@
+[
+  {
+    "address": "https://dv-g3b-emudhra.we-have-a-problem.com/",
+    "expect": "reject"
+  },
+  {
+    "address": "https://dv-g3c-emudhra.we-have-a-problem.com/",
+    "expect": "reject"
+  },
+  {
+    "address": "https://ov-g3b-emudhra.we-have-a-problem.com/",
+    "expect": "reject"
+  },
+  {
+    "address": "https://ov-g3c-emudhra.we-have-a-problem.com/",
+    "expect": "reject"
+  },
+  {
+    "address": "https://ev-g3b-emudhra.we-have-a-problem.com/",
+    "expect": "reject"
+  },
+  {
+    "address": "https://ev-g3c-emudhra.we-have-a-problem.com/",
+    "expect": "reject"
+  },
+  {
+    "address": "https://dv-g3b-aaa-emudhra.we-have-a-problem.com/",
+    "expect": "reject"
+  },
+  {
+    "address": "https://dv-g3c-aaa-emudhra.we-have-a-problem.com/",
+    "expect": "reject"
+  },
+  {
+    "address": "https://ov-g3b-aaa-emudhra.we-have-a-problem.com/",
+    "expect": "reject"
+  },
+  {
+    "address": "https://ov-g3c-aaa-emudhra.we-have-a-problem.com/",
+    "expect": "reject"
+  },
+  {
+    "address": "https://ev-g3b-aaa-emudhra.we-have-a-problem.com/",
+    "expect": "reject"
+  },
+  {
+    "address": "https://ev-g3c-aaa-emudhra.we-have-a-problem.com/",
+    "expect": "reject"
+  },
+  {
+    "address": "https://dv-g3b-noct-emudhra.we-have-a-problem.com/",
+    "expect": "reject"
+  },
+  {
+    "address": "https://dv-g3b-aaa-noct-emudhra.we-have-a-problem.com/",
+    "expect": "reject"
+  },
+  {
+    "address": "www.google.com",
+    "expect": "connect"
+  },
+  {
+    "address": "expired.badssl.com",
+    "expect": "reject"
+  },
+  {
+    "address": "wrong.host.badssl.com",
+    "expect": "reject"
+  },
+  {
+    "address": "untrusted-root.badssl.com",
+    "expect": "reject"
+  }
+]

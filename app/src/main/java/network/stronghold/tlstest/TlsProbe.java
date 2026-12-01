@@ -8,8 +8,6 @@ import android.os.Build;
 
 import java.net.InetSocketAddress;
 import java.net.Socket;
-import java.net.URI;
-import java.net.URL;
 import java.security.KeyStore;
 import java.security.Provider;
 import java.security.cert.Certificate;
@@ -26,6 +24,7 @@ import java.util.TimeZone;
 import javax.net.ssl.HttpsURLConnection;
 import javax.net.ssl.SSLContext;
 import javax.net.ssl.SSLEngine;
+import javax.net.ssl.SSLPeerUnverifiedException;
 import javax.net.ssl.SSLSession;
 import javax.net.ssl.SSLSocket;
 import javax.net.ssl.SSLSocketFactory;
@@ -34,8 +33,9 @@ import javax.net.ssl.TrustManagerFactory;
 import javax.net.ssl.X509ExtendedTrustManager;
 
 /**
- * Tests TLS connectivity to an endpoint using only the platform TLS stack
- * (Conscrypt) and the platform trust store, exactly as an ordinary app would.
+ * Tests whether a TLS handshake to an endpoint succeeds using only the
+ * platform TLS stack (Conscrypt), the platform trust store and the default
+ * hostname verifier, exactly as an ordinary app would.
  */
 final class TlsProbe {
     private static final int TIMEOUT_MS = 15_000;
@@ -111,74 +111,63 @@ final class TlsProbe {
         return "not found";
     }
 
-    /** Parses one endpoint line into an https URL, or returns null for blank/comment lines. */
-    static URL parseEndpoint(String line) throws Exception {
-        int hash = line.indexOf('#');
-        if (hash >= 0) line = line.substring(0, hash);
-        line = line.trim();
-        if (line.isEmpty()) return null;
-        if (!line.contains("://")) line = "https://" + line;
-        URI uri = new URI(line);
-        if (!"https".equalsIgnoreCase(uri.getScheme())) {
-            throw new IllegalArgumentException("only https:// URLs are supported");
-        }
-        if (uri.getHost() == null) throw new IllegalArgumentException("no host in " + line);
-        String path = uri.getRawPath();
-        if (path == null || path.isEmpty()) path = "/";
-        if (uri.getRawQuery() != null) path += "?" + uri.getRawQuery();
-        int port = uri.getPort() == -1 ? 443 : uri.getPort();
-        return new URL("https", uri.getHost(), port, path);
-    }
-
-    /** Runs the test against one endpoint and returns a human-readable report. */
-    Result probe(URL url) {
+    /**
+     * Tests one address with the system defaults only: TCP connect, TLS
+     * handshake through the default socket factory (system Conscrypt, system
+     * trust store, network security config), then the default hostname
+     * verifier. No HTTP request is sent.
+     */
+    Result probe(Address address) {
+        String host = address.host;
+        int port = address.port;
         StringBuilder sb = new StringBuilder();
-        String host = url.getHost();
-        int port = url.getPort();
-        sb.append("== ").append(host).append(':').append(port).append('\n');
-        sb.append("URL: ").append(url).append('\n');
+        sb.append("== ").append(address).append('\n');
 
         long start = System.nanoTime();
-        RecordingSocketFactory factory =
-                new RecordingSocketFactory(HttpsURLConnection.getDefaultSSLSocketFactory());
-        HttpsURLConnection conn = null;
-        boolean ok;
+        Certificate[] chain = null;
+        Socket raw = new Socket();
         try {
-            // Default system socket factory, trust store and hostname verifier;
-            // the wrapper only records the socket so the session can be inspected.
-            conn = (HttpsURLConnection) url.openConnection();
-            conn.setSSLSocketFactory(factory);
-            conn.setConnectTimeout(TIMEOUT_MS);
-            conn.setReadTimeout(TIMEOUT_MS);
-            conn.setInstanceFollowRedirects(false);
-            conn.setUseCaches(false);
-            conn.setRequestProperty("User-Agent", "TLSTest/1.0");
-            int code = conn.getResponseCode();
-            long ms = (System.nanoTime() - start) / 1_000_000;
-            sb.append("Result: OK (TLS handshake and hostname check passed; HTTP ")
-                    .append(code).append(", ").append(ms).append(" ms)\n");
-            SSLSocket s = factory.lastSocket;
-            if (s != null) {
+            raw.connect(new InetSocketAddress(host, port), TIMEOUT_MS);
+            raw.setSoTimeout(TIMEOUT_MS);
+            // Passing the host name gives SNI and the hostname-aware trust check.
+            SSLSocketFactory factory = HttpsURLConnection.getDefaultSSLSocketFactory();
+            try (SSLSocket s = (SSLSocket) factory.createSocket(raw, host, port, true)) {
+                s.startHandshake();
                 SSLSession session = s.getSession();
+                chain = session.getPeerCertificates();
+                if (!HttpsURLConnection.getDefaultHostnameVerifier().verify(host, session)) {
+                    throw new SSLPeerUnverifiedException("Hostname " + host
+                            + " not verified: the certificate is for a different name");
+                }
+                long ms = (System.nanoTime() - start) / 1_000_000;
+                sb.append("Result: CONNECTED (TLS handshake and hostname check passed, ")
+                        .append(ms).append(" ms)\n");
                 sb.append("Protocol: ").append(session.getProtocol()).append('\n');
                 sb.append("Cipher: ").append(session.getCipherSuite()).append('\n');
+                appendChain(sb, "Certificate chain sent by server", chain);
+                return new Result(Category.CONNECTED,
+                        "connected: " + session.getProtocol(), sb.toString());
             }
-            appendChain(sb, "Certificate chain sent by server", conn.getServerCertificates());
-            ok = true;
         } catch (Exception e) {
             long ms = (System.nanoTime() - start) / 1_000_000;
-            sb.append("Result: FAIL (").append(ms).append(" ms)\n");
             FailureClassifier.Failure failure = FailureClassifier.classify(e);
+            sb.append("Result: ").append(failure.category == Category.REJECTED
+                    ? "REJECTED" : "NO TLS RESULT (network problem)")
+                    .append(" (").append(ms).append(" ms)\n");
             sb.append("Failure type: ").append(failure.description).append('\n');
             sb.append("Error: ").append(describeChain(e));
-            // The diagnostic handshake can only add information if the
-            // connection got as far as TLS.
-            if (failure.reachedTls) diagnose(sb, host, port);
-            ok = false;
+            if (chain != null) {
+                // The handshake completed (e.g. hostname mismatch), so the
+                // chain is already known.
+                appendChain(sb, "Certificate chain sent by server", chain);
+            } else if (failure.category == Category.REJECTED) {
+                diagnose(sb, host, port);
+            }
+            String prefix = failure.category == Category.REJECTED ? "rejected: " : "network: ";
+            return new Result(failure.category, prefix + failure.label, sb.toString());
         } finally {
-            if (conn != null) conn.disconnect();
+            try { raw.close(); } catch (Exception ignored) { }
         }
-        return new Result(ok, sb.toString());
     }
 
     /**
@@ -213,8 +202,8 @@ final class TlsProbe {
                 try (SSLSocket s = (SSLSocket) ctx.getSocketFactory()
                         .createSocket(raw, host, port, true)) {
                     s.startHandshake();
-                    sb.append("Diagnostic handshake: chain trusted by system trust manager")
-                            .append(" (failure was likely hostname verification or HTTP-level)\n");
+                    sb.append("Diagnostic handshake: succeeded on retry")
+                            .append(" (the first failure may have been intermittent)\n");
                 }
             } catch (Exception e) {
                 sb.append("Diagnostic handshake: ").append(describe(e)).append('\n');
@@ -274,59 +263,18 @@ final class TlsProbe {
         return f.format(d);
     }
 
+    /** The outcome of testing one endpoint. */
     static final class Result {
-        final boolean ok;
+        final Category category;
+        /** One line for the list row, e.g. "rejected: untrusted chain". */
+        final String summary;
+        /** Full multi-line report for the details screen and shared report. */
         final String report;
 
-        Result(boolean ok, String report) {
-            this.ok = ok;
+        Result(Category category, String summary, String report) {
+            this.category = category;
+            this.summary = summary;
             this.report = report;
-        }
-    }
-
-    /** Delegates to the system socket factory, remembering the last socket it made. */
-    private static final class RecordingSocketFactory extends SSLSocketFactory {
-        private final SSLSocketFactory delegate;
-        volatile SSLSocket lastSocket;
-
-        RecordingSocketFactory(SSLSocketFactory delegate) {
-            this.delegate = delegate;
-        }
-
-        private Socket record(Socket s) {
-            if (s instanceof SSLSocket) lastSocket = (SSLSocket) s;
-            return s;
-        }
-
-        @Override public String[] getDefaultCipherSuites() { return delegate.getDefaultCipherSuites(); }
-        @Override public String[] getSupportedCipherSuites() { return delegate.getSupportedCipherSuites(); }
-
-        @Override public Socket createSocket(Socket s, String host, int port, boolean autoClose)
-                throws java.io.IOException {
-            return record(delegate.createSocket(s, host, port, autoClose));
-        }
-
-        @Override public Socket createSocket() throws java.io.IOException {
-            return record(delegate.createSocket());
-        }
-
-        @Override public Socket createSocket(String host, int port) throws java.io.IOException {
-            return record(delegate.createSocket(host, port));
-        }
-
-        @Override public Socket createSocket(String host, int port, java.net.InetAddress localHost,
-                int localPort) throws java.io.IOException {
-            return record(delegate.createSocket(host, port, localHost, localPort));
-        }
-
-        @Override public Socket createSocket(java.net.InetAddress host, int port)
-                throws java.io.IOException {
-            return record(delegate.createSocket(host, port));
-        }
-
-        @Override public Socket createSocket(java.net.InetAddress address, int port,
-                java.net.InetAddress localAddress, int localPort) throws java.io.IOException {
-            return record(delegate.createSocket(address, port, localAddress, localPort));
         }
     }
 

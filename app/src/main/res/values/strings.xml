@@ -1,32 +1,39 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
     <string name="app_name">TLS Test</string>
-    <string name="endpoints_label">Endpoints (one per line: host, host:port, or https:// URL; # starts a comment)</string>
-    <string name="run">Run</string>
-    <string name="reset">Reset list</string>
-    <string name="share">Share</string>
-    <string name="results_placeholder">Press Run to test the endpoints.</string>
 
-    <!-- Default endpoint list, shown on first launch and restored by "Reset list". -->
-    <string name="default_endpoints" translatable="false">"https://dv-g3b-emudhra.we-have-a-problem.com/
-https://dv-g3c-emudhra.we-have-a-problem.com/
-https://ov-g3b-emudhra.we-have-a-problem.com/
-https://ov-g3c-emudhra.we-have-a-problem.com/
-https://ev-g3b-emudhra.we-have-a-problem.com/
-https://ev-g3c-emudhra.we-have-a-problem.com/
-https://dv-g3b-aaa-emudhra.we-have-a-problem.com/
-https://dv-g3c-aaa-emudhra.we-have-a-problem.com/
-https://ov-g3b-aaa-emudhra.we-have-a-problem.com/
-https://ov-g3c-aaa-emudhra.we-have-a-problem.com/
-https://ev-g3b-aaa-emudhra.we-have-a-problem.com/
-https://ev-g3c-aaa-emudhra.we-have-a-problem.com/
-https://dv-g3b-noct-emudhra.we-have-a-problem.com/
-https://dv-g3b-aaa-noct-emudhra.we-have-a-problem.com/
-# Control: expected to SUCCEED
-www.google.com
-# Controls: expected to FAIL
-expired.badssl.com
-wrong.host.badssl.com
-untrusted-root.badssl.com
-"</string>
+    <!-- Main screen -->
+    <string name="action_run">Run all</string>
+    <string name="action_info">System info</string>
+    <string name="action_share">Share report</string>
+    <string name="action_reset">Reset to defaults</string>
+    <string name="add_endpoint">Add endpoint</string>
+    <string name="empty_list">No endpoints. Tap + to add one.</string>
+    <string name="summary" tools:ignore="PluralsCandidate">%1$d passed · %2$d failed · %3$d network · %4$d not run</string>
+    <string name="summary_running" tools:ignore="PluralsCandidate">Running… %1$d passed · %2$d failed · %3$d network · %4$d to go</string>
+    <string name="wait_for_run">Wait for the test run to finish</string>
+    <string name="share_chooser">Share report</string>
+
+    <!-- Long-press menu and dialogs -->
+    <string name="edit">Edit</string>
+    <string name="delete">Delete</string>
+    <string name="cancel">Cancel</string>
+    <string name="save">Save</string>
+    <string name="add">Add</string>
+    <string name="edit_endpoint">Edit endpoint</string>
+    <string name="delete_confirm">Delete %1$s?</string>
+    <string name="reset_confirm_title">Reset to defaults?</string>
+    <string name="reset_confirm">This replaces your endpoint list with the default list and clears all results.</string>
+    <string name="reset">Reset</string>
+    <string name="address_hint">example.com, example.com:8443 or https://example.com/</string>
+    <string name="expect_label">Expected result</string>
+    <string name="expect_connect">Connects (certificate should be trusted)</string>
+    <string name="expect_reject">Rejected (certificate should not be trusted)</string>
+
+    <!-- Details and system info screens -->
+    <string name="result_title">Result</string>
+    <string name="system_info_title">System info</string>
+    <string name="no_result_yet">This endpoint has not been tested yet. Use Run all on the main screen.</string>
+    <string name="loading">Loading…</string>
+    <string name="endpoint_deleted">This endpoint no longer exists.</string>
 </resources>

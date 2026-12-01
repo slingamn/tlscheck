@@ -4,40 +4,59 @@ A minimal Android app (Android 10 / API 29 through Android 14 / API 34) that che
 whether the **platform TLS stack and system trust store** can connect to a list
 of endpoints.
 
-Each endpoint is fetched with `HttpsURLConnection` using the default socket
-factory, trust manager and hostname verifier, which is the same code path an
-ordinary app uses. The app has no third-party dependencies.
+Each endpoint is tested with a TLS handshake only, using the system defaults
+that any app gets: TCP connect, then the default `SSLSocketFactory` (system
+Conscrypt, system trust store, network security config), then the default
+hostname verifier. No HTTP request is sent. The app has no third-party
+dependencies.
 
-For each endpoint the report shows:
+## Using the app
 
-- OK/FAIL, the HTTP status, the negotiated TLS protocol and cipher suite
-- the certificate chain the server sent, and whether each issuer is in the
-  device's system CA store
-- on failure, a failure type that separates network problems (DNS, TCP
-  connect) from TLS problems (expired, untrusted chain, hostname mismatch,
-  handshake negotiation), the full exception chain, plus a second diagnostic handshake
-  (still validated by the system trust manager) to capture the chain the server
-  presented
+- The main screen lists the endpoints. Each has an **address** (`host`,
+  `host:port` or an `https://` URL; any path is ignored) and an **expected
+  result**: the connection should either succeed or be rejected.
+- **+** adds an endpoint. **Long-press** an endpoint to edit or delete it.
+- **Run all** (▶ in the top bar) tests every endpoint in order; each row's
+  icon updates as it finishes.
+- **Tap** an endpoint for its full result: verdict, failure type, error
+  chain, TLS version and cipher, and the certificate chain the server sent
+  with whether each issuer is in the device's system CA store.
+- **ⓘ** opens the System info screen: device, Android version and security
+  patch, build, TLS provider, Conscrypt module version and CA store counts.
+- **⋮ → Share report** sends a text report (system info, every endpoint's
+  result, summary). **⋮ → Reset to defaults** restores the default list.
 
-The report header records the device, Android version and security patch, the
-TLS provider, the Conscrypt mainline module version, and the number of system
-CAs. On Android 14 the Conscrypt module also carries the updatable CA store; on
+### Status icons
+
+| Icon | Meaning |
+|---|---|
+| grey dash | not run yet (a spinner while running) |
+| grey cloud with a slash | network problem: DNS failure, connection refused or unreachable, timeout, or another error before TLS completed. Never counts as a pass. |
+| green check | **pass**: connected, as expected |
+| green shield | **pass**: rejected, as expected |
+| red ✕ | **fail**: rejected, but should have connected |
+| orange warning | **fail**: connected, but should have been rejected |
+
+"Connected" means the TLS handshake completed and the hostname check passed.
+"Rejected" means a TLS-level refusal: untrusted chain, expired or not-yet-valid
+certificate, hostname mismatch, or a handshake failure. Each row's second line
+shows the reason (e.g. "rejected: untrusted chain"), so an expected rejection
+that happened for an unrelated reason is easy to spot.
+
+### System info notes
+
+On Android 14 the Conscrypt module also carries the updatable CA store; on
 Android 10-13 the CA store is part of the system image and changes only with
-OS updates.
-
-Results on older versions may legitimately differ: TLS 1.3 is available from
-Android 10, but older devices that have not received OS updates have older
-root stores, so the controls and targets may fail there for genuine reasons.
+OS updates. Results on older versions may legitimately differ: devices that
+have not received OS updates have older root stores.
 
 ## Endpoints
 
-Edit the list in the app (it is saved between runs), or change the defaults in
-`app/src/main/res/values/strings.xml` (`default_endpoints`). Accepted forms:
-`host`, `host:port`, `https://host[:port]/path`. Anything after `#` is a comment.
-
-The shipped defaults are the 14 eMudhra test endpoints on
-`we-have-a-problem.com`, followed by controls: `www.google.com` (should
-succeed) and three badssl.com hosts that should fail (expired certificate,
+The endpoint list is saved on the device. The defaults are in
+`app/src/main/res/raw/default_endpoints.json`: the 14 eMudhra test endpoints
+on `we-have-a-problem.com` (expected to be rejected: they serve certificates
+signed by a compromised intermediate), `www.google.com` (expected to connect)
+and three badssl.com hosts (expected to be rejected: expired certificate,
 wrong hostname, untrusted root).
 
 ## Building
@@ -52,4 +71,4 @@ builds are signed with the debug key so they can be sideloaded directly:
 
     adb install -r app/build/outputs/apk/release/app-release.apk
 
-Use **Share** to send the report from the device.
+Use **⋮ → Share report** to send the results from the device.

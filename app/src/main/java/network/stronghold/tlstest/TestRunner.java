@@ -1,0 +1,209 @@
+package network.stronghold.tlstest;
+
+import android.annotation.SuppressLint;
+import android.content.Context;
+import android.os.Handler;
+import android.os.Looper;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
+/**
+ * Process-wide holder for the endpoint list, each entry's latest status and
+ * result, and the background test run. Living outside the activities lets a
+ * run continue across screen rotation, and lets the details screen read
+ * results by entry id. All state is read and changed on the main thread;
+ * results live in memory only.
+ */
+final class TestRunner {
+    interface Listener {
+        void onChanged();
+    }
+
+    /** Status and (if finished) result for one entry. */
+    static final class Entry {
+        final Endpoint endpoint;
+        final Status status;
+        final TlsProbe.Result result;
+
+        Entry(Endpoint endpoint, Status status, TlsProbe.Result result) {
+            this.endpoint = endpoint;
+            this.status = status;
+            this.result = result;
+        }
+    }
+
+    // Holds only the application context, which lives as long as the process.
+    @SuppressLint("StaticFieldLeak")
+    private static TestRunner instance;
+
+    static TestRunner get(Context context) {
+        if (instance == null) instance = new TestRunner(context.getApplicationContext());
+        return instance;
+    }
+
+    private final Context context;
+    private final EndpointStore store;
+    private final Handler main = new Handler(Looper.getMainLooper());
+    private final ExecutorService executor = Executors.newSingleThreadExecutor();
+    private final List<Listener> listeners = new ArrayList<>();
+
+    private final List<Endpoint> endpoints;
+    private final Map<String, Status> statuses = new HashMap<>();
+    private final Map<String, TlsProbe.Result> results = new HashMap<>();
+    private boolean running;
+    /** System info captured at the start of the last run, for the shared report. */
+    private String lastEnvironment;
+
+    private TestRunner(Context context) {
+        this.context = context;
+        this.store = new EndpointStore(context);
+        this.endpoints = new ArrayList<>(store.load());
+    }
+
+    void addListener(Listener l) { listeners.add(l); }
+
+    void removeListener(Listener l) { listeners.remove(l); }
+
+    private void notifyChanged() {
+        for (Listener l : new ArrayList<>(listeners)) l.onChanged();
+    }
+
+    boolean isRunning() { return running; }
+
+    boolean hasResults() { return lastEnvironment != null; }
+
+    List<Entry> entries() {
+        List<Entry> list = new ArrayList<>();
+        for (Endpoint e : endpoints) list.add(entry(e));
+        return list;
+    }
+
+    Entry find(String id) {
+        for (Endpoint e : endpoints) if (e.id.equals(id)) return entry(e);
+        return null;
+    }
+
+    private Entry entry(Endpoint e) {
+        Status s = statuses.get(e.id);
+        return new Entry(e, s == null ? Status.NOT_RUN : s, results.get(e.id));
+    }
+
+    // --- Editing (callers must check isRunning() first) ---
+
+    void add(Endpoint e) {
+        endpoints.add(e);
+        saveAndNotify();
+    }
+
+    void update(Endpoint e) {
+        for (int i = 0; i < endpoints.size(); i++) {
+            if (endpoints.get(i).id.equals(e.id)) {
+                endpoints.set(i, e);
+                clearResult(e.id);
+                break;
+            }
+        }
+        saveAndNotify();
+    }
+
+    void delete(String id) {
+        endpoints.removeIf(e -> e.id.equals(id));
+        clearResult(id);
+        saveAndNotify();
+    }
+
+    void resetToDefaults() {
+        endpoints.clear();
+        endpoints.addAll(store.defaults());
+        statuses.clear();
+        results.clear();
+        lastEnvironment = null;
+        saveAndNotify();
+    }
+
+    private void clearResult(String id) {
+        statuses.remove(id);
+        results.remove(id);
+    }
+
+    private void saveAndNotify() {
+        store.save(endpoints);
+        notifyChanged();
+    }
+
+    // --- Running ---
+
+    void runAll() {
+        if (running) return;
+        running = true;
+        statuses.clear();
+        results.clear();
+        final List<Endpoint> snapshot = new ArrayList<>(endpoints);
+        notifyChanged();
+        executor.execute(() -> {
+            TlsProbe probe = new TlsProbe();
+            String environment = probe.environmentReport(context);
+            main.post(() -> lastEnvironment = environment);
+            for (Endpoint e : snapshot) {
+                main.post(() -> {
+                    statuses.put(e.id, Status.RUNNING);
+                    notifyChanged();
+                });
+                TlsProbe.Result result;
+                try {
+                    result = probe.probe(Address.parse(e.address));
+                } catch (IllegalArgumentException ex) {
+                    FailureClassifier.Failure f = FailureClassifier.classify(ex);
+                    result = new TlsProbe.Result(Category.NETWORK, "network: " + f.label,
+                            "== " + e.address + "\nResult: NO TLS RESULT\nFailure type: "
+                                    + f.description + "\n");
+                }
+                final TlsProbe.Result r = result;
+                main.post(() -> {
+                    statuses.put(e.id, Status.evaluate(e.expectConnect, r.category));
+                    results.put(e.id, r);
+                    notifyChanged();
+                });
+            }
+            main.post(() -> {
+                running = false;
+                notifyChanged();
+            });
+        });
+    }
+
+    /** Counts for the summary line: passed, failed, network, not run (incl. running). */
+    int[] counts() {
+        int passed = 0, failed = 0, network = 0, notRun = 0;
+        for (Entry e : entries()) {
+            if (e.status.passed) passed++;
+            else if (e.status.failed) failed++;
+            else if (e.status == Status.NETWORK) network++;
+            else notRun++;
+        }
+        return new int[] {passed, failed, network, notRun};
+    }
+
+    /** The full text report for sharing: system info, each entry, then a summary. */
+    String shareReport() {
+        StringBuilder sb = new StringBuilder("TLS Test report\n\n");
+        if (lastEnvironment != null) sb.append(lastEnvironment).append('\n');
+        for (Entry e : entries()) {
+            sb.append("Address: ").append(e.endpoint.address).append('\n');
+            sb.append("Expected: ").append(e.endpoint.expectConnect ? "connect" : "reject")
+                    .append('\n');
+            sb.append("Status: ").append(e.status.verdict).append('\n');
+            if (e.result != null) sb.append(e.result.report);
+            sb.append('\n');
+        }
+        int[] c = counts();
+        sb.append("Summary: ").append(c[0]).append(" passed, ").append(c[1]).append(" failed, ")
+                .append(c[2]).append(" network problems, ").append(c[3]).append(" not run\n");
+        return sb.toString();
+    }
+}

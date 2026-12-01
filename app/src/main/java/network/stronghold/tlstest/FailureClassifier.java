@@ -18,7 +18,7 @@ import javax.net.ssl.SSLPeerUnverifiedException;
 
 /**
  * Explains why a connection failed, from the exception types in its cause
- * chain: in particular, whether it was a network problem or a TLS problem.
+ * chain: in particular, whether it was a network problem or a TLS rejection.
  * Plain Java with no Android dependencies, so it can be tested on the JVM.
  */
 final class FailureClassifier {
@@ -26,62 +26,77 @@ final class FailureClassifier {
 
     /** A plain-language reading of a connection failure. */
     static final class Failure {
+        /** Short label for the list row, e.g. "untrusted chain". */
+        final String label;
+        /** Longer explanation for the details screen and report. */
         final String description;
-        /** True if the TCP connection succeeded and the failure was in or after TLS. */
-        final boolean reachedTls;
+        /** REJECTED or NETWORK. */
+        final Category category;
 
-        Failure(String description, boolean reachedTls) {
+        Failure(Category category, String label, String description) {
+            this.category = category;
+            this.label = label;
             this.description = description;
-            this.reachedTls = reachedTls;
         }
     }
 
     /**
-     * Classifies a failure by the exception types in its cause chain. The most
-     * specific certificate errors are checked first, because they arrive
-     * wrapped in SSLHandshakeException.
+     * Classifies a failure by the exception types in its cause chain.
+     * Network causes are checked first: a timeout or DNS failure is a network
+     * problem even when it surfaces wrapped in an SSL exception. Among TLS
+     * causes, the most specific certificate errors are checked first, because
+     * they arrive wrapped in SSLHandshakeException.
      */
     static Failure classify(Throwable e) {
-        if (hasCause(e, CertificateExpiredException.class)) {
-            return new Failure("TLS: certificate has expired", true);
-        }
-        if (hasCause(e, CertificateNotYetValidException.class)) {
-            return new Failure("TLS: certificate is not yet valid (check the device clock)", true);
-        }
-        if (hasCause(e, CertPathValidatorException.class)) {
-            return new Failure("TLS: certificate chain not trusted by the system"
-                    + " (e.g. root CA missing from the trust store, or incomplete chain)", true);
-        }
-        if (hasCause(e, SSLPeerUnverifiedException.class)) {
-            return new Failure("TLS: certificate does not match the hostname", true);
-        }
-        if (hasCause(e, CertificateException.class)) {
-            return new Failure("TLS: certificate rejected", true);
-        }
-        if (hasCause(e, SSLHandshakeException.class)) {
-            return new Failure("TLS: handshake failed"
-                    + " (e.g. no common protocol version or cipher suite, or a server alert)", true);
-        }
-        if (hasCause(e, SSLException.class)) {
-            return new Failure("TLS: error after or during the handshake", true);
+        if (hasCause(e, SocketTimeoutException.class)) {
+            return network("timed out", "Network: timed out (during connect or TLS handshake)");
         }
         if (hasCause(e, UnknownHostException.class)) {
-            return new Failure("Network: DNS lookup failed (TLS was never attempted)", false);
+            return network("DNS lookup failed", "Network: DNS lookup failed (TLS was never attempted)");
         }
         if (hasCause(e, ConnectException.class) || hasCause(e, NoRouteToHostException.class)) {
-            return new Failure("Network: TCP connection refused or unreachable"
-                    + " (TLS was never attempted)", false);
+            return network("connection refused or unreachable",
+                    "Network: TCP connection refused or unreachable (TLS was never attempted)");
         }
-        if (hasCause(e, SocketTimeoutException.class)) {
-            // A timeout may happen while connecting or mid-handshake; run the
-            // diagnostic handshake to find out which.
-            return new Failure("Network: timed out (during connect or TLS handshake)", true);
+        if (hasCause(e, CertificateExpiredException.class)) {
+            return tls("certificate expired", "TLS: certificate has expired");
+        }
+        if (hasCause(e, CertificateNotYetValidException.class)) {
+            return tls("certificate not yet valid",
+                    "TLS: certificate is not yet valid (check the device clock)");
+        }
+        if (hasCause(e, CertPathValidatorException.class)) {
+            return tls("untrusted chain", "TLS: certificate chain not trusted by the system"
+                    + " (e.g. root CA missing from the trust store, a distrusted CA,"
+                    + " or an incomplete chain)");
+        }
+        if (hasCause(e, SSLPeerUnverifiedException.class)) {
+            return tls("hostname mismatch", "TLS: certificate does not match the hostname");
+        }
+        if (hasCause(e, CertificateException.class)) {
+            return tls("certificate rejected", "TLS: certificate rejected");
+        }
+        if (hasCause(e, SSLHandshakeException.class)) {
+            return tls("handshake failed", "TLS: handshake failed"
+                    + " (e.g. no common protocol version or cipher suite, or a server alert)");
+        }
+        if (hasCause(e, SSLException.class)) {
+            return tls("TLS error", "TLS: error during the handshake");
         }
         if (e instanceof IllegalArgumentException) {
-            return new Failure("Invalid endpoint", false);
+            return network("invalid address", "Invalid address: " + e.getMessage());
         }
-        return new Failure("Other: " + e.getClass().getSimpleName()
-                + " (see error below)", true);
+        return network("connection error: " + e.getClass().getSimpleName(),
+                "Network: connection error before the TLS handshake completed"
+                        + " (see error below)");
+    }
+
+    private static Failure network(String label, String description) {
+        return new Failure(Category.NETWORK, label, description);
+    }
+
+    private static Failure tls(String label, String description) {
+        return new Failure(Category.REJECTED, label, description);
     }
 
     private static boolean hasCause(Throwable t, Class<? extends Throwable> type) {
