@@ -6,6 +6,8 @@ import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.os.Build;
 
+import java.net.Inet6Address;
+import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.net.Socket;
 import java.security.KeyStore;
@@ -107,6 +109,8 @@ final class TlsProbe {
         // On Android 14+, the Conscrypt mainline module also carries the
         // updatable system CA store, so its version matters.
         sb.append("Conscrypt module: ").append(conscryptModuleVersion(context)).append('\n');
+        sb.append("Google Play system update: ").append(systemUpdateVersion(context))
+                .append('\n');
         if (trustStoreError != null) {
             sb.append("System CA store: error: ").append(trustStoreError).append('\n');
         } else {
@@ -114,8 +118,48 @@ final class TlsProbe {
                     .append(" system CAs, ").append(userCaCount)
                     .append(" user CAs (user CAs are not trusted by this app)\n");
         }
+        sb.append(clientTlsCapabilities());
         sb.append("Time: ").append(formatDate(new java.util.Date())).append('\n');
         return sb.toString();
+    }
+
+    /**
+     * The TLS versions and cipher suites a socket from the default factory
+     * enables, i.e. what this device offers in the tests. Static and free of
+     * Android APIs, so it can also run on the JVM.
+     */
+    static String clientTlsCapabilities() {
+        try (SSLSocket s = (SSLSocket) HttpsURLConnection.getDefaultSSLSocketFactory()
+                .createSocket()) {
+            StringBuilder sb = new StringBuilder();
+            sb.append("Client TLS versions enabled: ")
+                    .append(String.join(", ", s.getEnabledProtocols())).append('\n');
+            String[] suites = s.getEnabledCipherSuites();
+            sb.append("Client cipher suites enabled (").append(suites.length)
+                    .append(", in preference order):\n");
+            for (String suite : suites) sb.append("  ").append(suite).append('\n');
+            return sb.toString();
+        } catch (Exception e) {
+            return "Client TLS capabilities: error: " + describe(e) + "\n";
+        }
+    }
+
+    /**
+     * The mainline "Google Play system update" train, from the module
+     * metadata package (Google builds), or the AOSP equivalent.
+     */
+    private static String systemUpdateVersion(Context context) {
+        PackageManager pm = context.getPackageManager();
+        for (String pkg : new String[] {
+                "com.google.android.modulemetadata", "com.android.modulemetadata"}) {
+            try {
+                PackageInfo info = pm.getPackageInfo(pkg, 0);
+                return pkg + " " + info.versionName + " (" + info.getLongVersionCode() + ")";
+            } catch (PackageManager.NameNotFoundException ignored) {
+                // try the next name
+            }
+        }
+        return "not found";
     }
 
     @SuppressWarnings("deprecation") // getVersionStr() is not in the Android API
@@ -148,12 +192,19 @@ final class TlsProbe {
         StringBuilder sb = new StringBuilder();
         sb.append("== ").append(address).append('\n');
 
-        long start = System.nanoTime();
+        Timing timing = new Timing();
+        InetAddress ip = null;
         Certificate[] chain = null;
         Socket raw = null;
         try {
             raw = newSocket();
-            raw.connect(new InetSocketAddress(host, port), TIMEOUT_MS);
+            // Resolve explicitly (rather than inside InetSocketAddress) so DNS
+            // can be timed and the address reported. As before, the first
+            // address returned is used.
+            ip = InetAddress.getByName(host);
+            timing.dnsDone();
+            raw.connect(new InetSocketAddress(ip, port), TIMEOUT_MS);
+            timing.tcpDone();
             raw.setSoTimeout(TIMEOUT_MS);
             // Passing the host name gives SNI and the hostname-aware trust check.
             SSLSocketFactory factory = HttpsURLConnection.getDefaultSSLSocketFactory();
@@ -165,9 +216,10 @@ final class TlsProbe {
                     throw new SSLPeerUnverifiedException("Hostname " + host
                             + " not verified: the certificate is for a different name");
                 }
-                long ms = (System.nanoTime() - start) / 1_000_000;
+                timing.tlsDone();
                 sb.append("Result: CONNECTED (TLS handshake and hostname check passed, ")
-                        .append(ms).append(" ms)\n");
+                        .append(timing.totalMs()).append(" ms)\n");
+                appendConnection(sb, ip, timing);
                 sb.append("Protocol: ").append(session.getProtocol()).append('\n');
                 sb.append("Cipher: ").append(session.getCipherSuite()).append('\n');
                 appendChain(sb, "Certificate chain sent by server", chain);
@@ -176,11 +228,11 @@ final class TlsProbe {
                         session.getProtocol());
             }
         } catch (Exception e) {
-            long ms = (System.nanoTime() - start) / 1_000_000;
             FailureClassifier.Failure failure = FailureClassifier.classify(e);
             sb.append("Result: ").append(failure.category == Category.REJECTED
                     ? "REJECTED" : "NO TLS RESULT (network problem)")
-                    .append(" (").append(ms).append(" ms)\n");
+                    .append(" (").append(timing.totalMs()).append(" ms)\n");
+            appendConnection(sb, timing.tcpReached() ? ip : null, timing);
             sb.append(failure.description()).append('\n');
             sb.append("Error: ").append(describeChain(e));
             if (chain != null) {
@@ -188,11 +240,57 @@ final class TlsProbe {
                 // chain is already known.
                 appendChain(sb, "Certificate chain sent by server", chain);
             } else if (failure.category == Category.REJECTED) {
-                diagnose(sb, host, port);
+                diagnose(sb, host, ip, port);
             }
             return new Result(failure.category, failure.summary(), sb.toString());
         } finally {
             if (raw != null) try { raw.close(); } catch (Exception ignored) { }
+        }
+    }
+
+    /** "Address:" (if connected) and "Timing:" lines. */
+    private static void appendConnection(StringBuilder sb, InetAddress ip, Timing timing) {
+        if (ip != null) {
+            sb.append("Address: ").append(ip.getHostAddress())
+                    .append(ip instanceof Inet6Address ? " (IPv6)" : " (IPv4)").append('\n');
+        }
+        sb.append("Timing: ").append(timing).append('\n');
+    }
+
+    /**
+     * Per-phase timing of one test. Phases not reached are omitted; the phase
+     * in progress when a failure happened is reported as "failed after".
+     */
+    static final class Timing {
+        private final long start = System.nanoTime();
+        private long dns = -1, tcp = -1, tls = -1;
+
+        void dnsDone() { dns = System.nanoTime(); }
+
+        void tcpDone() { tcp = System.nanoTime(); }
+
+        void tlsDone() { tls = System.nanoTime(); }
+
+        boolean tcpReached() { return tcp >= 0; }
+
+        long totalMs() {
+            long end = tls >= 0 ? tls : System.nanoTime();
+            return ms(start, end);
+        }
+
+        private static long ms(long from, long to) { return (to - from) / 1_000_000; }
+
+        @Override public String toString() {
+            long now = System.nanoTime();
+            StringBuilder sb = new StringBuilder();
+            if (dns < 0) return "DNS failed after " + ms(start, now) + " ms";
+            sb.append("DNS ").append(ms(start, dns)).append(" ms (may be cached)");
+            if (tcp < 0) return sb.append(", TCP failed after ").append(ms(dns, now))
+                    .append(" ms").toString();
+            sb.append(", TCP ").append(ms(dns, tcp)).append(" ms");
+            if (tls < 0) return sb.append(", TLS failed after ").append(ms(tcp, now))
+                    .append(" ms").toString();
+            return sb.append(", TLS ").append(ms(tcp, tls)).append(" ms").toString();
         }
     }
 
@@ -201,7 +299,7 @@ final class TlsProbe {
      * wrapped so the certificate chain the server presented can be shown.
      * Trust decisions are still made by the system trust manager.
      */
-    private void diagnose(StringBuilder sb, String host, int port) {
+    private void diagnose(StringBuilder sb, String host, InetAddress ip, int port) {
         try {
             TrustManagerFactory tmf =
                     TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm());
@@ -223,7 +321,15 @@ final class TlsProbe {
 
             Socket raw = newSocket();
             try {
-                raw.connect(new InetSocketAddress(host, port), TIMEOUT_MS);
+                // Same address as the first connection, so both reach the same
+                // server where possible (a load balancer may still differ).
+                InetSocketAddress target = ip != null
+                        ? new InetSocketAddress(ip, port) : new InetSocketAddress(host, port);
+                raw.connect(target, TIMEOUT_MS);
+                sb.append("Diagnostic handshake address: ")
+                        .append(target.getAddress().getHostAddress())
+                        .append(ip != null ? " (same as the first connection)" : "")
+                        .append('\n');
                 raw.setSoTimeout(TIMEOUT_MS);
                 try (SSLSocket s = (SSLSocket) ctx.getSocketFactory()
                         .createSocket(raw, host, port, true)) {

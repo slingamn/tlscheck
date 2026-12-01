@@ -88,6 +88,19 @@ signed by a compromised intermediate.
     certificate (blocklist)". The other entries haven't been seen on a device
     yet; refine them from real reports.
 - `TlsProbe`: the handshake test, diagnostic retry, system info report.
+  - DNS is resolved explicitly (`InetAddress.getByName`, first address, as
+    before) so per-phase timing (`TlsProbe.Timing`) and the connected address
+    can be reported. The diagnostic retry reuses that address. DNS isn't
+    interruptible, so Stop during a slow lookup waits for it.
+  - System info includes the client's enabled TLS versions and cipher suites
+    (`clientTlsCapabilities()`, an unconnected socket from the default
+    factory) and the module-metadata package version (the "Google Play system
+    update"). The manifest's `<queries>` declares the Conscrypt and
+    module-metadata packages, needed for package lookups since Android 11.
+  - On the JVM, `HttpsURLConnection.getDefaultHostnameVerifier()` rejects
+    every name (the JDK checks host names elsewhere), so JVM harnesses need
+    their own verifier to reach the success path. Android's default verifier
+    is real.
 - `Endpoint` (id, address, expectConnect, minTls; JSON key `minTls`,
   optional, default none), `EndpointStore` (JSON in SharedPreferences key
   `endpoints_v2`).

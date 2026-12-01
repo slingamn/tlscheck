@@ -47,7 +47,13 @@ test.
   has **Run again** (retest just this endpoint), **Edit**, and **Delete**
   (trash icon).
 - **System info** (ⓘ) opens the System info screen: device, Android version and security
-  patch, build, TLS provider, Conscrypt module version and CA store counts.
+  patch, build, TLS provider, Conscrypt module version, Google Play system
+  update version, CA store counts, and the TLS versions and cipher suites
+  this device offers (in preference order).
+- Each endpoint's result also shows the IP address it connected to (IPv4 or
+  IPv6) and how long each phase took: DNS, TCP connect, and the TLS
+  handshake. A rejected endpoint's diagnostic retry connects to the same
+  address.
 - **⋮ → View report** shows the full text report: system info, every
   endpoint's result, and a summary. It has Share and Save buttons that send
   exactly what's on screen. **⋮ → Share report** sends the same text

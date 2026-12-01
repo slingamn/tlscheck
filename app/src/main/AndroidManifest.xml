@@ -3,6 +3,15 @@
 
     <uses-permission android:name="android.permission.INTERNET" />
 
+    <!-- Package visibility (Android 11+): the system-module packages whose
+         versions System info reports. -->
+    <queries>
+        <package android:name="com.google.android.conscrypt" />
+        <package android:name="com.android.conscrypt" />
+        <package android:name="com.google.android.modulemetadata" />
+        <package android:name="com.android.modulemetadata" />
+    </queries>
+
     <application
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
