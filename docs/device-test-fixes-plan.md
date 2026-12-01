@@ -1,4 +1,4 @@
-# TLS Test: fixes after first device test (planned, not yet implemented)
+# TLS Test: fixes after first device test
 
 ## Context
 The redesigned app (commits c7e8d6e, 2fd32a0 on master) was sideloaded on the
@@ -170,3 +170,18 @@ chose drag handles, which need AndroidX `RecyclerView` + `ItemTouchHelper`.
 - Commit to master after the user confirms on the tablet.
 - Update `CLAUDE.md`'s code map for `EndpointDialogs` and
   `EditEndpointActivity`.
+
+## Implementation notes (deviations from the plan above)
+- The keyboard opens automatically in the editor when editing as well as when
+  adding (`stateVisible` on the activity).
+- The editor's address field has no placeholder hint; the help line under
+  it explains the accepted forms (lint flagged the hint plus label).
+- `androidx.recyclerview:recyclerview:1.4.0`, the latest stable version on
+  2026-12-01. The APK still declares `minSdkVersion 29`.
+- APK size went from 2.2 MB to 5.7 MB. The old APK already contained the
+  Kotlin stdlib (about 2 MB; AGP 9 adds it even to Java-only apps).
+  RecyclerView adds AndroidX core, lifecycle and coroutines. R8 minification
+  is off.
+- After a drop, `TestRunner.move` is posted rather than called inside
+  `ItemTouchHelper.clearView`, so the list refresh doesn't happen during
+  RecyclerView's own callback.

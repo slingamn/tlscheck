@@ -7,21 +7,27 @@ of endpoints.
 Each endpoint is tested with a TLS handshake only, using the system defaults
 that any app gets: TCP connect, then the default `SSLSocketFactory` (system
 Conscrypt, system trust store, network security config), then the default
-hostname verifier. No HTTP request is sent. The app has no third-party
-dependencies.
+hostname verifier. No HTTP request is sent. The only library is AndroidX
+RecyclerView, which draws the endpoint list; it plays no part in the TLS
+test.
 
 ## Using the app
 
 - The main screen lists the endpoints. Each has an **address** (`host`,
   `host:port` or an `https://` URL; any path is ignored) and an **expected
   result**: the connection should either succeed or be rejected.
-- **+** adds an endpoint. **Long-press** an endpoint to edit or delete it.
+- **+** adds an endpoint, on a full-screen editor with **Save** in the top
+  bar.
+- **Drag the ≡ handle** at the end of a row to reorder the list. TalkBack
+  users get "Move up" / "Move down" actions instead.
 - **Run all** (▶ in the top bar) tests every endpoint in order; each row's
   icon updates as it finishes.
 - **Tap** an endpoint for its full result: verdict, failure type, error
   chain, TLS version and cipher, and the certificate chain the server sent
-  with whether each issuer is in the device's system CA store.
-- **ⓘ** opens the System info screen: device, Android version and security
+  with whether each issuer is in the device's system CA store. Its top bar
+  has **Run again** (retest just this endpoint), **Edit**, and
+  **⋮ → Delete**.
+- **System info** (ⓘ) opens the System info screen: device, Android version and security
   patch, build, TLS provider, Conscrypt module version and CA store counts.
 - **⋮ → Share report** sends a text report (system info, every endpoint's
   result, summary). **⋮ → Reset to defaults** restores the default list.

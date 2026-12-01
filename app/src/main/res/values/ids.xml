@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Accessibility actions on main-list rows (alternative to dragging). -->
+    <item name="action_move_up" type="id" />
+    <item name="action_move_down" type="id" />
+</resources>

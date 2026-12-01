@@ -35,3 +35,9 @@ android {
     buildConfig = false
   }
 }
+
+dependencies {
+  // The one non-framework dependency: RecyclerView + ItemTouchHelper for
+  // drag-to-reorder on the main list.
+  implementation("androidx.recyclerview:recyclerview:1.4.0")
+}

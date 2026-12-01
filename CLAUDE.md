@@ -13,10 +13,18 @@ signed by a compromised intermediate.
 
 ## Design decisions (keep unless the user says otherwise)
 
-- **Plain Java, framework views, no third-party dependencies** (no AndroidX,
-  no Compose, no Kotlin). Keeps the APK small and the build working offline
-  from the Gradle cache. Use `ListView`/`BaseAdapter`, `android.app.AlertDialog`,
-  framework action bar, hand-written vector drawables.
+- **Plain Java and framework views, with one exception:
+  `androidx.recyclerview:recyclerview`**, added deliberately for drag-to-reorder
+  (`RecyclerView` + `ItemTouchHelper`) on the main list. No Compose, no Kotlin
+  sources, no other libraries without asking. Otherwise use
+  `android.app.AlertDialog`, the framework action bar, hand-written vector
+  drawables.
+  - The Gradle cache has everything for offline builds. A new dependency
+    needs the user to turn the network on.
+  - APK size: AGP 9 bundles the Kotlin stdlib even into this Java-only app
+    (about 2 MB, so 2.2 MB before RecyclerView). RecyclerView brings AndroidX
+    core, lifecycle and coroutines, for 5.7 MB in total. Minification (R8) is
+    off; turning it on would shrink this a lot, but hasn't been tried.
 - **minSdk 29 (Android 10), targetSdk 34 (Android 14).** API 29 is where
   Conscrypt became an updatable mainline module (its version is read via
   `PackageManager.MATCH_APEX`). The `OldTargetApi` lint warning is expected.
@@ -48,13 +56,21 @@ signed by a compromised intermediate.
 - `Endpoint`, `EndpointStore` (JSON in SharedPreferences key `endpoints_v2`).
 - `TestRunner`: process-wide singleton with endpoints, statuses, results
   (memory only) and the background run; activities listen in onStart/onStop.
-- `MainActivity` (list, menu, dialogs, share), `ResultActivity`,
+- `MainActivity`: list (`RecyclerView`; drag via the ≡ handle only, saved
+  on drop with `TestRunner.move`; Move up/down accessibility actions), menu
+  (Run all, System info, Share, Reset), + button.
+- `ResultActivity`: one endpoint's result, plus its actions: Run again
+  (`TestRunner.runOne`), Edit, Delete. There's no long-press on the list.
+- `EditEndpointActivity`: full-screen add/edit form, with Save in the action
+  bar and a discard prompt on Back.
+- `EndpointDialogs` (shared `checkNotRunning`, `confirmDelete`),
   `SystemInfoActivity`, `StatusViews` (status -> icon).
 
 ## Building and checking
 
 - `./gradlew --offline --no-daemon assembleDebug assembleRelease lintDebug`
-  builds from the Gradle cache. Lint should report only `OldTargetApi`
+  builds from the Gradle cache. Lint should report only `OldTargetApi` (plus
+  "newer Gradle available" after any online build)
   (see `app/build/reports/lint-results-debug.txt`).
 - Lint's `NewApi` check is the authority on API levels. A plain `javac`
   against `android.jar` does **not** catch Android-missing methods, because the

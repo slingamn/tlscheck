@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<menu xmlns:android="http://schemas.android.com/apk/res/android">
+    <item
+        android:id="@+id/action_rerun"
+        android:icon="@drawable/ic_action_rerun"
+        android:showAsAction="always|withText"
+        android:title="@string/action_rerun" />
+    <item
+        android:id="@+id/action_edit"
+        android:icon="@drawable/ic_action_edit"
+        android:showAsAction="ifRoom|withText"
+        android:title="@string/action_edit" />
+    <item
+        android:id="@+id/action_delete"
+        android:showAsAction="never"
+        android:title="@string/delete" />
+</menu>

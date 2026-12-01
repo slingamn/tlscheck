@@ -117,6 +117,16 @@ final class TestRunner {
         saveAndNotify();
     }
 
+    /** Moves the endpoint at index {@code from} to index {@code to}. */
+    void move(int from, int to) {
+        if (from == to || from < 0 || to < 0
+                || from >= endpoints.size() || to >= endpoints.size()) {
+            return;
+        }
+        endpoints.add(to, endpoints.remove(from));
+        saveAndNotify();
+    }
+
     void resetToDefaults() {
         endpoints.clear();
         endpoints.addAll(store.defaults());
@@ -138,6 +148,7 @@ final class TestRunner {
 
     // --- Running ---
 
+    /** Tests every endpoint in order. */
     void runAll() {
         if (running) return;
         running = true;
@@ -149,32 +160,59 @@ final class TestRunner {
             TlsProbe probe = new TlsProbe();
             String environment = probe.environmentReport(context);
             main.post(() -> lastEnvironment = environment);
-            for (Endpoint e : snapshot) {
-                main.post(() -> {
-                    statuses.put(e.id, Status.RUNNING);
-                    notifyChanged();
-                });
-                TlsProbe.Result result;
-                try {
-                    result = probe.probe(Address.parse(e.address));
-                } catch (IllegalArgumentException ex) {
-                    FailureClassifier.Failure f = FailureClassifier.classify(ex);
-                    result = new TlsProbe.Result(Category.NETWORK, "network: " + f.label,
-                            "== " + e.address + "\nResult: NO TLS RESULT\nFailure type: "
-                                    + f.description + "\n");
-                }
-                final TlsProbe.Result r = result;
-                main.post(() -> {
-                    statuses.put(e.id, Status.evaluate(e.expectConnect, r.category));
-                    results.put(e.id, r);
-                    notifyChanged();
-                });
-            }
-            main.post(() -> {
-                running = false;
-                notifyChanged();
-            });
+            for (Endpoint e : snapshot) runEndpoint(probe, e);
+            main.post(this::finishRun);
         });
+    }
+
+    /** Tests a single endpoint again, keeping the other results. */
+    void runOne(String id) {
+        if (running) return;
+        Endpoint target = null;
+        for (Endpoint e : endpoints) if (e.id.equals(id)) target = e;
+        if (target == null) return;
+        running = true;
+        clearResult(id);
+        notifyChanged();
+        final Endpoint e = target;
+        final boolean needEnvironment = lastEnvironment == null;
+        executor.execute(() -> {
+            TlsProbe probe = new TlsProbe();
+            if (needEnvironment) {
+                String environment = probe.environmentReport(context);
+                main.post(() -> lastEnvironment = environment);
+            }
+            runEndpoint(probe, e);
+            main.post(this::finishRun);
+        });
+    }
+
+    /** On the worker thread: marks the endpoint running, tests it, posts the result. */
+    private void runEndpoint(TlsProbe probe, Endpoint e) {
+        main.post(() -> {
+            statuses.put(e.id, Status.RUNNING);
+            notifyChanged();
+        });
+        TlsProbe.Result result;
+        try {
+            result = probe.probe(Address.parse(e.address));
+        } catch (IllegalArgumentException ex) {
+            FailureClassifier.Failure f = FailureClassifier.classify(ex);
+            result = new TlsProbe.Result(Category.NETWORK, "network: " + f.label,
+                    "== " + e.address + "\nResult: NO TLS RESULT\nFailure type: "
+                            + f.description + "\n");
+        }
+        final TlsProbe.Result r = result;
+        main.post(() -> {
+            statuses.put(e.id, Status.evaluate(e.expectConnect, r.category));
+            results.put(e.id, r);
+            notifyChanged();
+        });
+    }
+
+    private void finishRun() {
+        running = false;
+        notifyChanged();
     }
 
     /** Counts for the summary line: passed, failed, network, not run (incl. running). */

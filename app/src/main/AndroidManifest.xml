@@ -23,6 +23,11 @@
             android:exported="false"
             android:parentActivityName=".MainActivity" />
         <activity
+            android:name=".EditEndpointActivity"
+            android:exported="false"
+            android:parentActivityName=".MainActivity"
+            android:windowSoftInputMode="stateVisible|adjustResize" />
+        <activity
             android:name=".SystemInfoActivity"
             android:exported="false"
             android:parentActivityName=".MainActivity" />
