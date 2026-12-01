@@ -38,12 +38,24 @@ signed by a compromised intermediate.
   retry that captures the server's chain.
 - **Outcome model:** `Category` = CONNECTED / REJECTED (any TLS-level refusal,
   including hostname mismatch) / NETWORK (DNS, TCP, any timeout, other I/O
-  before TLS completes). `Status.evaluate(expectConnect, category)`; NETWORK is
-  never a pass, even for expect-reject entries.
-- **Default endpoints** (`app/src/main/res/raw/default_endpoints.json`): the 14
-  eMudhra URLs on `we-have-a-problem.com` expect **reject**; `www.google.com`
-  expects connect; `expired`, `wrong.host`, `untrusted-root` `.badssl.com`
-  expect reject.
+  before TLS completes). `Status.evaluate(expectConnect, minTls, category,
+  protocol)`; NETWORK is never a pass, even for expect-reject entries.
+- **Minimum TLS version** (`TlsVersion`: none / TLS 1.2 / TLS 1.3) per
+  endpoint, independent of the expectation (the user's call: "expected to
+  fail because it only supports 1.2 but we require 1.3" must be
+  expressible). It is checked against the negotiated protocol *after* the
+  default handshake; the client is never restricted with
+  `setEnabledProtocols`. A connection below the minimum doesn't meet the
+  requirement: expect connect -> `FAIL_TLS_VERSION` (red ✕); expect reject ->
+  `PASS_TLS_VERSION` (green shield, verdict says it was the version check,
+  not the device refusing). TLS 1.0/1.1 aren't offered: they're deprecated
+  (RFC 8996), and a 1.0 minimum would mean no minimum.
+- **Default endpoints** (`app/src/main/res/raw/default_endpoints.json`), in
+  order: `www.google.com` expects connect with minimum TLS 1.3 (first, by the
+  user's request); the 14 eMudhra URLs on `we-have-a-problem.com` expect
+  **reject**; `expired`, `wrong.host`, `untrusted-root` `.badssl.com` expect
+  reject; `tls-v1-2.badssl.com:1012` (TLS 1.2 only) expects reject with
+  minimum TLS 1.3.
 - **Release builds are signed with the debug key** for sideloading. The user
   chose not to set up a release key for now.
 - App name "TLS Check"; package / applicationId `network.stronghold.tlscheck`
@@ -53,7 +65,8 @@ signed by a compromised intermediate.
 ## Code map (`app/src/main/java/network/stronghold/tlscheck/`)
 
 - Plain Java, no Android imports (JVM-testable): `Address` (parse
-  host / host:port / https URL), `Category`, `Status`, `FailureClassifier`.
+  host / host:port / https URL), `Category`, `Status`, `TlsVersion`,
+  `FailureClassifier`.
   - `FailureClassifier`: the category comes from exception types only
     (network causes first). The short reason comes from the first of three
     layers: `CertPathValidatorException` reason code, a table of known
@@ -64,7 +77,9 @@ signed by a compromised intermediate.
     certificate (blocklist)". The other entries haven't been seen on a device
     yet; refine them from real reports.
 - `TlsProbe`: the handshake test, diagnostic retry, system info report.
-- `Endpoint`, `EndpointStore` (JSON in SharedPreferences key `endpoints_v2`).
+- `Endpoint` (id, address, expectConnect, minTls; JSON key `minTls`,
+  optional, default none), `EndpointStore` (JSON in SharedPreferences key
+  `endpoints_v2`).
 - `TestRunner`: process-wide singleton with endpoints, statuses, results
   (memory only) and the background run; activities listen in onStart/onStop.
   `stop()` cancels the probe in progress (`TlsProbe.cancel()` closes its

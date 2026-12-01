@@ -20,6 +20,8 @@
     <string name="summary_running" tools:ignore="PluralsCandidate">Running… %1$d passed · %2$d failed · %3$d network · %4$d to go</string>
     <string name="row_testing">Testing…</string>
     <string name="row_not_run_connect">Not run — expects to connect</string>
+    <string name="row_with_min">%1$s (minimum %2$s)</string>
+    <string name="row_below_min">%1$s (below required %2$s)</string>
     <string name="row_not_run_reject">Not run — expects rejection</string>
     <string name="row_expected_reject">%1$s (expected rejection)</string>
     <string name="row_expected_connect">%1$s (expected to connect)</string>
@@ -45,6 +47,8 @@
     <string name="expect_label">Expected result</string>
     <string name="expect_connect">Connects</string>
     <string name="expect_connect_help">The device should trust this certificate</string>
+    <string name="min_tls_label">Minimum TLS version</string>
+    <string name="min_tls_help">A connection that negotiates an older version doesn\'t meet the requirement: it fails an endpoint expected to connect, and counts as rejected for one expected to be rejected.</string>
     <string name="expect_reject">Rejected</string>
     <string name="expect_reject_help">The device should refuse this certificate</string>
 
@@ -52,6 +56,7 @@
     <string name="result_title">Result</string>
     <string name="action_rerun">Run again</string>
     <string name="action_edit">Edit</string>
+    <string name="expect_with_min">%1$s; minimum %2$s</string>
     <string name="expected_result_value">Expected: %1$s</string>
     <string name="system_info_title">System info</string>
     <string name="no_result_yet">This endpoint has not been tested yet. Use Run all on the main screen.</string>

@@ -173,7 +173,8 @@ final class TlsProbe {
                 sb.append("Cipher: ").append(session.getCipherSuite()).append('\n');
                 appendChain(sb, "Certificate chain sent by server", chain);
                 return new Result(Category.CONNECTED,
-                        "Connected — " + session.getProtocol(), sb.toString());
+                        "Connected — " + session.getProtocol(), sb.toString(),
+                        session.getProtocol());
             }
         } catch (Exception e) {
             long ms = (System.nanoTime() - start) / 1_000_000;
@@ -296,11 +297,18 @@ final class TlsProbe {
         final String summary;
         /** Full multi-line report for the details screen and shared report. */
         final String report;
+        /** The negotiated protocol (e.g. "TLSv1.3") if connected, else null. */
+        final String protocol;
 
         Result(Category category, String summary, String report) {
+            this(category, summary, report, null);
+        }
+
+        Result(Category category, String summary, String report, String protocol) {
             this.category = category;
             this.summary = summary;
             this.report = report;
+            this.protocol = protocol;
         }
     }
 

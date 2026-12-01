@@ -243,7 +243,8 @@ final class TestRunner {
             return;
         }
         main.post(() -> {
-            statuses.put(e.id, Status.evaluate(e.expectConnect, r.category));
+            statuses.put(e.id,
+                    Status.evaluate(e.expectConnect, e.minTls, r.category, r.protocol));
             results.put(e.id, r);
             notifyChanged();
         });
@@ -274,8 +275,7 @@ final class TestRunner {
         if (lastEnvironment != null) sb.append(lastEnvironment).append('\n');
         for (Entry e : entries()) {
             sb.append("Address: ").append(e.endpoint.address).append('\n');
-            sb.append("Expected: ").append(e.endpoint.expectConnect ? "connect" : "reject")
-                    .append('\n');
+            sb.append("Expected: ").append(e.endpoint.expectationText()).append('\n');
             sb.append("Status: ").append(e.status.verdict).append('\n');
             if (e.result != null) sb.append(e.result.report);
             sb.append('\n');

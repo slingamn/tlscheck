@@ -5,9 +5,14 @@ import android.app.AlertDialog;
 import android.os.Bundle;
 import android.view.Menu;
 import android.view.MenuItem;
+import android.widget.ArrayAdapter;
 import android.widget.EditText;
 import android.widget.RadioGroup;
+import android.widget.Spinner;
 import android.widget.Toast;
+
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * Full-screen editor for adding an endpoint (no extra) or editing one
@@ -22,9 +27,11 @@ public class EditEndpointActivity extends Activity {
     private Endpoint existing;
     private EditText address;
     private RadioGroup expect;
+    private Spinner minTls;
     /** Values the screen started with, to detect unsaved changes. */
     private String initialAddress;
     private int initialExpect;
+    private TlsVersion initialMinTls;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -34,6 +41,13 @@ public class EditEndpointActivity extends Activity {
         runner = TestRunner.get(this);
         address = findViewById(R.id.address);
         expect = findViewById(R.id.expect);
+        minTls = findViewById(R.id.min_tls);
+        List<String> labels = new ArrayList<>();
+        for (TlsVersion v : TlsVersion.values()) labels.add(v.label);
+        ArrayAdapter<String> adapter = new ArrayAdapter<>(this,
+                android.R.layout.simple_spinner_item, labels);
+        adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+        minTls.setAdapter(adapter);
 
         String id = getIntent().getStringExtra(EXTRA_ID);
         if (id != null) {
@@ -50,12 +64,18 @@ public class EditEndpointActivity extends Activity {
         initialAddress = existing == null ? "" : existing.address;
         initialExpect = existing == null || existing.expectConnect
                 ? R.id.expect_connect : R.id.expect_reject;
+        initialMinTls = existing == null ? TlsVersion.NONE : existing.minTls;
         if (savedInstanceState == null) {
             // On rotation the views restore what the user typed by themselves.
             address.setText(initialAddress);
             address.setSelection(initialAddress.length());
             expect.check(initialExpect);
+            minTls.setSelection(initialMinTls.ordinal());
         }
+    }
+
+    private TlsVersion selectedMinTls() {
+        return TlsVersion.values()[minTls.getSelectedItemPosition()];
     }
 
     @Override
@@ -93,7 +113,8 @@ public class EditEndpointActivity extends Activity {
 
     private boolean hasChanges() {
         return !address.getText().toString().trim().equals(initialAddress)
-                || expect.getCheckedRadioButtonId() != initialExpect;
+                || expect.getCheckedRadioButtonId() != initialExpect
+                || selectedMinTls() != initialMinTls;
     }
 
     private void save() {
@@ -107,10 +128,11 @@ public class EditEndpointActivity extends Activity {
         }
         if (!EndpointDialogs.checkNotRunning(this, runner)) return;
         boolean connect = expect.getCheckedRadioButtonId() == R.id.expect_connect;
+        TlsVersion min = selectedMinTls();
         if (existing == null) {
-            runner.add(Endpoint.create(text, connect));
+            runner.add(Endpoint.create(text, connect, min));
         } else if (runner.find(existing.id) != null) {
-            runner.update(existing.withChanges(text, connect));
+            runner.update(existing.withChanges(text, connect, min));
         }
         finish();
     }

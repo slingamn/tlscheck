@@ -303,14 +303,21 @@ public class MainActivity extends Activity implements TestRunner.Listener {
     private String rowDetail(TestRunner.Entry e) {
         if (e.status == Status.RUNNING) return getString(R.string.row_testing);
         if (e.result == null) {
-            return getString(e.endpoint.expectConnect
+            String text = getString(e.endpoint.expectConnect
                     ? R.string.row_not_run_connect : R.string.row_not_run_reject);
+            if (e.endpoint.minTls != TlsVersion.NONE) {
+                text = getString(R.string.row_with_min, text, e.endpoint.minTls.label);
+            }
+            return text;
         }
         if (e.status == Status.FAIL_CONNECTED) {
             return getString(R.string.row_expected_reject, e.result.summary);
         }
         if (e.status == Status.FAIL_REJECTED) {
             return getString(R.string.row_expected_connect, e.result.summary);
+        }
+        if (e.status == Status.FAIL_TLS_VERSION || e.status == Status.PASS_TLS_VERSION) {
+            return getString(R.string.row_below_min, e.result.summary, e.endpoint.minTls.label);
         }
         return e.result.summary;
     }

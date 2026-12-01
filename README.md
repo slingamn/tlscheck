@@ -16,6 +16,12 @@ test.
 - The main screen lists the endpoints. Each has an **address** (`host`,
   `host:port` or an `https://` URL; any path is ignored) and an **expected
   result**: the connection should either succeed or be rejected.
+- Each endpoint can also have a **minimum TLS version** (TLS 1.2 or TLS 1.3;
+  the default is no required minimum). The handshake is unchanged;
+  afterwards, a connection that negotiated an older version doesn't meet the
+  requirement ("Connected — TLSv1.2 (below required TLS 1.3)"). That fails
+  an endpoint expected to connect, and passes one expected to be rejected,
+  e.g. a server that only supports TLS 1.2 when you require 1.3.
 - **+** adds an endpoint, on a full-screen editor with **Save** in the top
   bar.
 - **Drag the ≡ handle** at the end of a row to reorder the list. TalkBack
@@ -43,8 +49,8 @@ test.
 | grey dash | not run yet (a spinner while running) |
 | grey cloud with a slash | network problem: DNS failure, connection refused or unreachable, timeout, or another error before TLS completed. Never counts as a pass. |
 | green check | **pass**: connected, as expected |
-| green shield | **pass**: rejected, as expected |
-| red ✕ | **fail**: rejected, but should have connected |
+| green shield | **pass**: rejected, as expected; or connected with a TLS version below the endpoint's minimum, when rejection was expected |
+| red ✕ | **fail**: rejected, but should have connected; or connected with a TLS version below the endpoint's minimum |
 | red warning triangle | **fail**: connected, but should have been rejected |
 
 "Connected" means the TLS handshake completed and the hostname check passed.
@@ -83,11 +89,17 @@ have not received OS updates have older root stores.
 ## Endpoints
 
 The endpoint list is saved on the device. The defaults are in
-`app/src/main/res/raw/default_endpoints.json`: the 14 eMudhra test endpoints
-on `we-have-a-problem.com` (expected to be rejected: they serve certificates
-signed by a compromised intermediate), `www.google.com` (expected to connect)
-and three badssl.com hosts (expected to be rejected: expired certificate,
-wrong hostname, untrusted root).
+`app/src/main/res/raw/default_endpoints.json`, in this order:
+
+- `www.google.com`: expected to connect, with a minimum of TLS 1.3.
+- The 14 eMudhra test endpoints on `we-have-a-problem.com`: expected to be
+  rejected (they serve certificates signed by a compromised intermediate).
+- Three badssl.com hosts, expected to be rejected: expired certificate,
+  wrong hostname, untrusted root.
+- `tls-v1-2.badssl.com:1012`, which only supports TLS 1.2: expected to be
+  rejected, with a minimum of TLS 1.3.
+
+The defaults are only loaded on first launch and by ⋮ → Reset to defaults.
 
 ## Building
 

@@ -65,9 +65,12 @@ public class ResultActivity extends Activity implements TestRunner.Listener {
                 (ProgressBar) findViewById(R.id.status_progress));
         verdict.setText(e.status.verdict);
         address.setText(e.endpoint.address);
-        expectation.setText(getString(R.string.expected_result_value,
-                getString(e.endpoint.expectConnect
-                        ? R.string.expect_connect : R.string.expect_reject)));
+        String expected = getString(e.endpoint.expectConnect
+                ? R.string.expect_connect : R.string.expect_reject);
+        if (e.endpoint.minTls != TlsVersion.NONE) {
+            expected = getString(R.string.expect_with_min, expected, e.endpoint.minTls.label);
+        }
+        expectation.setText(getString(R.string.expected_result_value, expected));
         report.setText(e.result != null ? e.result.report : getString(R.string.no_result_yet));
     }
 

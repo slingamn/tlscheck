@@ -12,8 +12,10 @@ final class StatusViews {
         switch (status) {
             case NETWORK: return R.drawable.ic_status_network;
             case PASS_CONNECTED: return R.drawable.ic_status_pass_connected;
-            case PASS_REJECTED: return R.drawable.ic_status_pass_rejected;
-            case FAIL_REJECTED: return R.drawable.ic_status_fail_rejected;
+            case PASS_REJECTED:
+            case PASS_TLS_VERSION: return R.drawable.ic_status_pass_rejected;
+            case FAIL_REJECTED:
+            case FAIL_TLS_VERSION: return R.drawable.ic_status_fail_rejected;
             case FAIL_CONNECTED: return R.drawable.ic_status_fail_connected;
             case NOT_RUN:
             case RUNNING:
